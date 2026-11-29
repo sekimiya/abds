@@ -1,0 +1,87 @@
+{
+  "card_number": "PR-541",
+  "card_name": "マイティーストライクフリーダムガンダム",
+  "series": "プロモーション",
+  "ocr_data": {
+    "type": "MS",
+    "name": "マイティーストライクフリーダムガンダム",
+    "cost": 5,
+    "rarity": "LE",
+    "category": "遠距離",
+    "affiliation": "コンパス",
+    "illustrator": "NINNIN",
+    "stats": {
+      "mobility": 270,
+      "ranged_attack": 460,
+      "melee_attack": 30,
+      "hp": 540
+    },
+    "link_ability": [
+      {
+        "name": "SEED FREEDOM",
+        "condition": "デッキに3枚以上",
+        "effect": "[機動力]小アップ",
+        "is_eb_link": false,
+        "is_sq_link": false,
+        "is_ab_link": false
+      },
+      {
+        "name": "多彩な戦術",
+        "condition": "デッキに4枚以上",
+        "effect": "[遠距離攻撃力][近距離攻撃力]小アップ",
+        "is_eb_link": false,
+        "is_sq_link": false,
+        "is_ab_link": false
+      }
+    ],
+    "pilot": "キラ・ヤマト&ラクス・クライン",
+    "model": "ZGMF/A-262PD-P MIGHTY STRIKE FREEDOM GUNDAM",
+    "terrain_compatibility": {
+      "ground": "A",
+      "space": "S",
+      "desert": "A",
+      "water": "C"
+    },
+    "weapon": {
+      "main": {
+        "name": "高エネルギービームライフル",
+        "range": 3,
+        "type": "遠距離"
+      },
+      "sub": {
+        "name": "アクータラケルタ&対艦刀フツノミタマ二刀流",
+        "range": 1,
+        "type": "近距離"
+      }
+    },
+    "ms_ability": {
+      "name": "奇襲",
+      "activation": "任意発動",
+      "target": "範囲(敵)",
+      "range": null,
+      "cost": 6,
+      "description": "指定した位置に範囲攻撃を行い、その地点に移動する。"
+    },
+    "special_attack": {
+      "name": "MDE262S プラウドディフェンダー",
+      "target": "範囲(敵)",
+      "range": 4,
+      "sp_cost": 2,
+      "power": 3100,
+      "description": "自身を中心とした中範囲に射撃攻撃でダメージを与え、一定時間スタンさせる。",
+      "sp_type": "ECHOES BEAT",
+      "echoes_beat": {
+        "name": "MDE262S プラウドディフェンダー Lv.3",
+        "level": 3,
+        "power": 4000,
+        "range": 4,
+        "target": "範囲(敵)",
+        "description": "EBLv.を3下げる。戦術技の効果に加え、自身の周囲に殲滅タイプの味方ユニット2機と、一定時間MSアビリティ[残像]を発動した殲滅タイプの味方ユニットを呼び出す。リンクアビリティ[SEED FREEDOM]の数に応じて、一定時間、自身と自身が呼び出した味方ユニットの[機動力][遠/近攻撃力]をアップし、被ダメージを軽減する。出撃時1度のみ使用可能。"
+      },
+      "united_sp": null,
+      "squad_sp": null
+    }
+  },
+  "ocr_engine": "claude_code_subagent",
+  "ocr_timestamp": "2026-11-30T00:00:00"
+}

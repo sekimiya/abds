@@ -1,0 +1,87 @@
+{
+  "card_number": "PR-540",
+  "card_name": "ユニコーンガンダム",
+  "series": "プロモーション",
+  "ocr_data": {
+    "type": "MS",
+    "name": "ユニコーンガンダム",
+    "cost": 7,
+    "rarity": "LE",
+    "category": "遠距離",
+    "affiliation": "ビスト財団",
+    "illustrator": "Koji Nishino",
+    "stats": {
+      "mobility": 310,
+      "ranged_attack": 670,
+      "melee_attack": 90,
+      "hp": 680
+    },
+    "link_ability": [
+      {
+        "name": "ガンダムUC",
+        "condition": "デッキに3枚以上",
+        "effect": "[機動力]小アップ",
+        "is_eb_link": false,
+        "is_sq_link": false,
+        "is_ab_link": false
+      },
+      {
+        "name": "多彩な戦術",
+        "condition": "デッキに4枚以上",
+        "effect": "[遠距離攻撃力][近距離攻撃力]小アップ",
+        "is_eb_link": false,
+        "is_sq_link": false,
+        "is_ab_link": false
+      }
+    ],
+    "pilot": "バナージ・リンクス",
+    "model": "RX-0 UNICORN GUNDAM",
+    "terrain_compatibility": {
+      "ground": "A",
+      "space": "S",
+      "desert": "C",
+      "water": "B"
+    },
+    "weapon": {
+      "main": {
+        "name": "ビーム・マグナム",
+        "range": 3,
+        "type": "遠距離"
+      },
+      "sub": {
+        "name": "ビーム・サーベル",
+        "range": 1,
+        "type": "近距離"
+      }
+    },
+    "ms_ability": {
+      "name": "圧倒[貫通]",
+      "activation": "任意発動",
+      "target": "貫通(敵)",
+      "range": 3,
+      "cost": 4,
+      "description": "ロックオン中の敵が弱体化状態の時に発動可能となり、敵に貫通攻撃を行い、その攻撃は必ずクリティカルになる。"
+    },
+    "special_attack": {
+      "name": "ビーム・マグナム貫通射撃(変身)",
+      "target": "貫通(敵)",
+      "range": 3,
+      "sp_cost": 2,
+      "power": 3400,
+      "description": "デストロイモードに変身、射線上の敵にダメージを与え、一定時間、自身の[遠攻撃力]アップ。変身後は能力上昇。自身が撤退するまで効果は持続。",
+      "sp_type": "ECHOES BEAT",
+      "echoes_beat": {
+        "name": "ビーム・マグナム貫通射撃(変身) Lv.3",
+        "level": 3,
+        "power": 4300,
+        "range": 3,
+        "target": "貫通(敵)",
+        "description": "EBLv.を3下げる。戦術技の効果に加え、対象がユニットの場合は撃破。周囲にMSアビリティ[壮援[攻撃]]を発動した殲滅タイプの増援を呼び出す。この増援の攻撃は一定時間、敵ユニットの被ダメージを上昇させる。自身と呼び出した増援は一定時間スタンを受けない状態となる。出撃時1度のみ使用可能。"
+      },
+      "united_sp": null,
+      "squad_sp": null
+    }
+  },
+  "ocr_engine": "claude_code_subagent",
+  "ocr_timestamp": "2026-11-30T00:00:00"
+}
