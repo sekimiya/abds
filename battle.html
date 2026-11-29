@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>バトルシミュ - ABDS</title>
+<style>
+:root {
+  --bg: #0b1016;
+  --panel: #141c26;
+  --panel2: #1b2633;
+  --line: #2a3a4c;
+  --text: #e6edf3;
+  --muted: #8b9bb0;
+  --mine: #68efbd;
+  --cpu: #ff5470;
+  --annihilate: #ff6a3d;
+  --suppress: #3d8bff;
+  --defend: #3ddc84;
+  --gold: #ffd54a;
+  --eb: #ff9d3d;
+  --sq: #ff5fd8;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+button { font: inherit; color: inherit; background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+button:disabled { opacity: .4; cursor: default; }
+button.primary { background: var(--mine); color: #04140e; border-color: var(--mine); font-weight: 700; }
+select, textarea { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px; width: 100%; }
+a { color: var(--mine); }
+
+/* ---------- 設定画面 ---------- */
+#setup { max-width: 860px; margin: 0 auto; padding: 16px; }
+#setup h1 { font-size: 20px; margin: 4px 0 4px; }
+.note { color: var(--muted); font-size: 12px; line-height: 1.6; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+@media (max-width: 640px) { .cols { grid-template-columns: 1fr; } }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.box h2 { font-size: 15px; margin: 0 0 8px; }
+.box h2.mine { color: var(--mine); }
+.box h2.cpu { color: var(--cpu); }
+.row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+.row label { font-size: 13px; color: var(--muted); min-width: 64px; }
+.row select { flex: 1; width: auto; }
+textarea { height: 54px; resize: vertical; font-size: 12px; }
+.preview { margin-top: 8px; display: grid; gap: 4px; }
+.pv { display: grid; grid-template-columns: 34px 1fr auto; gap: 6px; align-items: center; font-size: 12px;
+  background: var(--panel2); border-radius: 6px; padding: 4px; }
+.pv img { width: 34px; height: 34px; object-fit: cover; object-position: 50% 20%; border-radius: 4px; }
+.pv > div { min-width: 0; }
+.pv > div:last-child { white-space: nowrap; }
+.pv .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .st { color: var(--muted); font-size: 11px; }
+.tp { display: inline-block; padding: 0 5px; border-radius: 3px; font-size: 11px; font-weight: 700; color: #fff; }
+.tp-殲滅 { background: var(--annihilate); } .tp-制圧 { background: var(--suppress); } .tp-防衛 { background: var(--defend); color: #04140e; }
+.err { color: var(--cpu); font-size: 12px; min-height: 1em; }
+#startRow { margin-top: 14px; display: flex; gap: 10px; align-items: center; }
+#startRow .primary { padding: 10px 28px; font-size: 16px; }
+details.howto { margin-top: 14px; }
+details.howto summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+details.howto li { font-size: 13px; line-height: 1.7; }
+
+/* ---------- 対戦画面 ---------- */
+#battle { display: none; height: 100%; flex-direction: column; align-items: center; }
+#hud { width: 100%; max-width: 900px; display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px;
+  align-items: center; padding: 6px 10px 4px; }
+.side-hud { font-size: 12px; }
+.side-hud.cpu { text-align: right; }
+.bar { height: 8px; background: #26313d; border-radius: 4px; overflow: hidden; margin-top: 3px; }
+.bar > i { display: block; height: 100%; }
+.mine .bar > i { background: var(--mine); } .cpu .bar > i { background: var(--cpu); }
+#count { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: center; line-height: 1; }
+#count small { display: block; font-size: 10px; color: var(--muted); font-weight: 400; letter-spacing: .2em; }
+#mid { flex: 1; min-height: 0; width: 100%; max-width: 900px; display: flex; gap: 8px; justify-content: center; padding: 0 8px; }
+#fieldWrap { position: relative; flex: 0 0 auto; }
+canvas#field { display: block; border-radius: 8px; touch-action: none; }
+#log { width: 230px; overflow-y: auto; font-size: 11px; line-height: 1.5; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; padding: 6px 8px; }
+#log .s0 { color: var(--mine); } #log .s1 { color: var(--cpu); }
+@media (max-width: 760px) { #log { display: none; } }
+#controls { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; }
+#controls button { padding: 3px 8px; font-size: 12px; background: rgba(20,28,38,.85); }
+#controls button.on { border-color: var(--mine); color: var(--mine); }
+#deployHint { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 13px; pointer-events: none;
+  color: var(--gold); text-shadow: 0 1px 3px #000; display: none; }
+
+#bottom { width: 100%; max-width: 900px; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); display: flex; gap: 8px; align-items: stretch; }
+#resources { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; min-width: 70px; }
+#costBox { width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--gold); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; position: relative; }
+#costBox b { font-size: 24px; line-height: 1; color: var(--gold); }
+#costBox small { font-size: 9px; color: var(--muted); }
+#spBox { font-size: 11px; color: var(--muted); text-align: center; width: 70px; }
+#spPips { display: flex; gap: 2px; margin-top: 2px; }
+#spPips i { flex: 1; height: 7px; border-radius: 2px; background: #26313d; position: relative; overflow: hidden; }
+#spPips i > s { position: absolute; inset: 0; background: #b388ff; transform-origin: left; }
+#hand { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.card { position: relative; background: var(--panel); border: 2px solid var(--line); border-radius: 8px; overflow: hidden;
+  display: flex; flex-direction: column; min-width: 0; }
+.card.sel { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255,213,74,.35); }
+.card .art { height: 58px; background-size: cover; background-position: 50% 18%; position: relative; cursor: pointer; }
+.card .cost { position: absolute; left: 3px; top: 3px; background: rgba(0,0,0,.75); border: 1px solid var(--gold); color: var(--gold);
+  border-radius: 50%; width: 22px; height: 22px; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.card .tp { position: absolute; right: 3px; top: 3px; }
+.card .state { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px;
+  font-weight: 700; background: rgba(0,0,0,.55); text-align: center; }
+.card .nm { font-size: 10px; padding: 2px 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.card .hp { height: 4px; background: #26313d; margin: 2px 4px; border-radius: 2px; overflow: hidden; }
+.card .hp > i { display: block; height: 100%; background: var(--mine); }
+.card .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; }
+.card .acts button { padding: 3px 0; font-size: 10px; border-radius: 4px; }
+.card .acts button.ab { border-color: #e6c200; }
+.card .acts button.sp { border-color: #b388ff; }
+.card .acts button.sw { grid-column: span 2; border-color: var(--defend); }
+.card .acts button.ready { background: #2b3a1f; }
+.card .acts button.sp.eb { border-color: var(--eb); color: var(--eb); }
+.card .acts button.sp.sq { border-color: var(--sq); color: var(--sq); }
+
+/* EB / SQ / 作戦カード */
+.sys { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; font-size: 11px; }
+.sys span { padding: 1px 6px; border-radius: 3px; border: 1px solid var(--line); color: var(--muted); }
+.sys .eb { border-color: var(--eb); color: var(--eb); }
+.sys .sq { border-color: var(--sq); color: var(--sq); }
+.sys .ab { border-color: var(--gold); color: var(--gold); }
+.tac { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.tac label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 2px; }
+.tac select { font-size: 12px; padding: 4px; }
+#sysbar { width: 100%; max-width: 900px; display: flex; gap: 6px; padding: 4px 8px 0; flex-wrap: wrap; align-items: center; }
+#sysbar button { font-size: 12px; padding: 4px 8px; }
+#sysbar .tacbtn { border-color: #ffe082; max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sysbar .tacbtn.used { text-decoration: line-through; }
+.sysbox { font-size: 12px; display: flex; align-items: center; gap: 5px; }
+#ebPips i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--eb); margin-right: 2px; vertical-align: middle; }
+#ebPips i.on { background: var(--eb); }
+#sqBar { width: 80px; height: 8px; background: #26313d; border-radius: 4px; overflow: hidden; }
+#sqBar > i { display: block; height: 100%; background: var(--sq); }
+#rushBtn.ready { background: var(--sq); color: #1a0016; border-color: var(--sq); font-weight: 700; }
+#cpuSys { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+/* 戦艦・左拠点・右拠点の耐久を別々のゲージで出す */
+.sbars { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; margin-top: 3px; }
+.sbar { font-size: 10px; color: var(--muted); text-align: left; }
+.sbar.ship { grid-column: span 2; }
+.sbar .bar { height: 7px; margin-top: 1px; }
+.sbar.ship .bar { height: 9px; }
+.sbar.dead { opacity: .45; }
+.sbar.hit .bar > i { filter: brightness(1.8); }
+
+/* ドラッグ出撃 */
+#dragGhost { position: fixed; z-index: 20; width: 56px; height: 56px; border-radius: 50%; pointer-events: none; display: none;
+  background-size: cover; background-position: 50% 18%; border: 3px solid var(--gold); box-shadow: 0 0 12px rgba(255,213,74,.6);
+  transform: translate(-50%, -50%); }
+.card .art { touch-action: none; }
+.card .plchip { position: absolute; left: 3px; bottom: 3px; font-size: 9px; font-weight: 800; padding: 0 4px; border-radius: 3px;
+  background: rgba(0,0,0,.7); color: #7fd4ff; border: 1px solid #2c5a73; }
+.card .plchip.on { background: #1d4f6b; border-color: #7fd4ff; }
+.card .plchip.fire { background: #7fd4ff; color: #04141c; }
+
+#result { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; z-index: 10; }
+#result .box { text-align: center; min-width: 280px; }
+#result h2 { font-size: 30px; margin: 6px 0; }
+#result .win { color: var(--mine); } #result .lose { color: var(--cpu); }
+#result .row { justify-content: center; }
+#loading { padding: 40px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="loading">カードデータを読み込み中...</div>
+
+<div id="setup" style="display:none">
+  <h1>バトルシミュ(試作)</h1>
+  <div class="note">
+    自分のデッキを操作して、CPUのデッキと対戦します。戦闘の計算式やマップの寸法は公式に公開されていないため、
+    動画から推定した値で動く近似シミュです(根拠は <a href="https://github.com/" id="docLink" target="_blank" rel="noopener">docs/BATTLE_SIM_ESTIMATES.md</a>)。
+  </div>
+  <div class="cols">
+    <div class="box">
+      <h2 class="mine">自分のデッキ</h2>
+      <div class="row"><select id="deck0"></select></div>
+      <textarea id="code0" placeholder="デッキコードかデッキURLを貼り付け" style="display:none"></textarea>
+      <div class="err" id="err0"></div>
+      <div class="preview" id="pv0"></div>
+      <div class="sys" id="sys0"></div>
+      <div class="tac"><div><label>メイン作戦カード</label><select id="tm0"></select></div><div><label>サブ作戦カード</label><select id="ts0"></select></div></div>
+    </div>
+    <div class="box">
+      <h2 class="cpu">CPUのデッキ</h2>
+      <div class="row"><select id="deck1"></select></div>
+      <textarea id="code1" placeholder="デッキコードかデッキURLを貼り付け" style="display:none"></textarea>
+      <div class="err" id="err1"></div>
+      <div class="preview" id="pv1"></div>
+      <div class="sys" id="sys1"></div>
+      <div class="tac"><div><label>メイン作戦カード</label><select id="tm1"></select></div><div><label>サブ作戦カード</label><select id="ts1"></select></div></div>
+    </div>
+  </div>
+  <div class="box" style="margin-top:12px">
+    <div class="row"><label>ステージ</label>
+      <select id="terrain">
+        <option value="ground">地上</option><option value="space">宇宙</option>
+        <option value="desert">砂漠</option><option value="water">水中</option>
+      </select>
+      <label>CPUの強さ</label>
+      <select id="level">
+        <option value="easy">弱い</option><option value="normal" selected>普通</option><option value="hard">強い</option>
+      </select>
+    </div>
+  </div>
+  <div id="startRow"><button class="primary" id="startBtn">対戦開始</button><span class="err" id="startErr"></span></div>
+  <details class="howto" open>
+    <summary>遊び方</summary>
+    <ul>
+      <li>下のカードを戦場へドラッグして離すと、その場所から出撃します。出撃できるのは自陣の戦艦の前から自拠点の高さまでで、左半分なら左レーン、右半分なら右レーンです。カードを選んでから戦場をタップしても出撃できます(キーボードは 1〜5 で選択、←/→ で出撃)。</li>
+      <li>出撃中のユニットはパイロットタイプに従って自動で動きます。殲滅=敵ユニットを優先、制圧=拠点/戦艦のみ攻撃、防衛=拠点を守る。</li>
+      <li>カードの「AB」はMSアビリティ(コスト消費、キーボードは↑)、「SP」は戦術技(SPゲージ消費、↓)、「拠点変更」は防衛ユニットの守る拠点を左右で切り替えます(コスト3、X)。</li>
+      <li>作戦カードはメイン/サブを1試合に各1回使えます(Q/E)。【不思議な音】などのABリンクが発動しているデッキでは、専用作戦カードが使えます。</li>
+      <li>EBリンクが発動すると ECHOES BEAT Lv.(0〜3)が表示されます。戦術技を使うとLv.が上がり、条件を満たしたユニットの戦術技はEB戦術技(橙色)に置き換わります。EB戦術技はLv.を下げて撃ち、出撃ごとに1回です。</li>
+      <li>SQリンクが発動するとSQゲージが表示されます。満タンで SQUAD RUSH(R)を発動すると、SQスキルの強化が乗り、SQUAD SPを持つユニットの戦術技が1度だけSQUAD SP(桃色)になります。</li>
+      <li>パイロットスキルは実機と同じく、発動条件(出撃時、HP◯%以下、ロックオン時、MSアビリティ発動時、EBLv.上昇時など)を満たすと自動で発動します。発動すると「PL SKILL」が表示され、カードの「PL」が光ります。</li>
+      <li>効果をシミュで再現できないMSアビリティ(味方の呼び出し、デコイなど)も使用はでき、「MSアビリティ発動時」のパイロットスキルは発動します。</li>
+      <li>残り175カウントまでに出撃すると早期出撃ボーナスで+2コスト。撃破されたユニットは30秒後に再出撃できます。</li>
+      <li>敵の戦艦を撃破すれば勝ち。時間切れのときは拠点と戦艦の残り耐久の割合で判定します。</li>
+      <li>未実装: ユナイテッドSP、味方の呼び出し・デコイの効果、MSアビリティそのものを書き換えるパイロットスキル(コストダウン・効果延長など)、演出中のカウント停止。</li>
+    </ul>
+  </details>
+</div>
+
+<div id="battle">
+  <div id="hud">
+    <div class="side-hud mine"><span id="name0">自分</span> <b id="pct0">100%</b><div class="sbars" id="sbars0"></div></div>
+    <div id="count">180<small>TIME</small></div>
+    <div class="side-hud cpu"><b id="pct1">100%</b> <span id="name1">CPU</span><div class="sbars" id="sbars1"></div><div id="cpuSys"></div></div>
+  </div>
+  <div id="mid">
+    <div id="fieldWrap">
+      <canvas id="field"></canvas>
+      <div id="controls">
+        <button id="pauseBtn">一時停止</button>
+        <button id="speed1" class="on">x1</button>
+        <button id="speed2">x2</button>
+        <button id="quitBtn">終了</button>
+      </div>
+      <div id="deployHint">出撃するレーン(左/右)をタップ</div>
+    </div>
+    <div id="log"></div>
+  </div>
+  <div id="sysbar">
+    <button class="tacbtn" id="tacMain"></button>
+    <button class="tacbtn" id="tacSub"></button>
+    <span class="sysbox" id="ebBox">EB Lv.<span id="ebPips"></span></span>
+    <span class="sysbox" id="sqBox">SQ<span id="sqBar"><i></i></span><button id="rushBtn">SQUAD RUSH</button></span>
+  </div>
+  <div id="bottom">
+    <div id="resources">
+      <div id="costBox"><small>COST</small><b id="costNum">15</b></div>
+      <div id="spBox">SP <span id="spNum">0</span><div id="spPips"></div></div>
+    </div>
+    <div id="hand"></div>
+  </div>
+</div>
+
+<div id="dragGhost"></div>
+
+<div id="result"><div class="box">
+  <h2 id="resTitle"></h2>
+  <div class="note" id="resReason"></div>
+  <div class="row" style="margin-top:12px">
+    <button class="primary" id="againBtn">もう一度</button>
+    <button id="backBtn">設定に戻る</button>
+  </div>
+</div></div>
+
+<script src="./battle_engine.js"></script>
+<script>
+'use strict';
+const E = window.BattleEngine;
+const IMG = (n) => './images/cards/' + encodeURIComponent(n) + '.jpg';
+const TYPE_COLOR = { '殲滅': '#ff6a3d', '制圧': '#3d8bff', '防衛': '#3ddc84' };
+const TERRAIN_BG = { ground: '#2c3a2a', space: '#121729', desert: '#4a3d27', water: '#173a52' };
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let DETAILS = null;   // card_details.json
+let SAMPLES = [];     // decks.json
+const getOcr = (n) => { const d = DETAILS && DETAILS[n]; return d ? (d.ocr_data || d) : null; };
+
+// ================= デッキの読み込み =================
+
+function readLS(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } }
+
+// index.html の DeckManager.parseCode と同じ形式(base64のカード番号カンマ区切り)
+function parseDeckCode(text) {
+  let raw = (text || '').trim();
+  if (!raw) return null;
+  if (raw.includes('#')) raw = raw.slice(raw.indexOf('#') + 1);
+  raw = raw.replace(/&(rec|copy)$/, '');
+  try {
+    // 11, 12番目はメイン/サブ作戦カード(DeckManager.generateCode)
+    const nums = decodeURIComponent(escape(atob(decodeURIComponent(raw)))).split(',');
+    return nums.length >= 10 ? { cards: nums.slice(0, 10), tactics: { main: nums[10] || null, sub: nums[11] || null } } : null;
+  } catch { return null; }
+}
+
+function deckSources() {
+  const list = [];
+  const auto = readLS('gab_autosave');
+  if (auto && Array.isArray(auto.cards) && auto.cards.some((n) => n)) list.push({ id: 'auto', label: '編集中のデッキ(デッキシミュ)', cards: auto.cards, tactics: { main: auto.tacticsMain, sub: auto.tacticsSub } });
+  const saved = readLS('gab_decks') || {};
+  for (const d of Object.values(saved)) if (d && Array.isArray(d.cards)) list.push({ id: 'saved:' + d.name, label: '保存: ' + d.name, cards: d.cards, tactics: { main: d.tacticsMain, sub: d.tacticsSub } });
+  for (const d of SAMPLES) list.push({ id: 'sample:' + d.id, label: 'サンプル: ' + d.deck_name, cards: d.cards, tactics: { main: d.tactics_main, sub: d.tactics_sub } });
+  list.push({ id: 'random', label: 'ランダム(リンク重視)' });
+  list.push({ id: 'code', label: 'デッキコードを貼り付け' });
+  return list;
+}
+
+// リンクを1つ選び、そのリンクを持つPLを集めてリンクが発動するランダムデッキを作る。
+// EBリンクならEB戦術技を持つMS、SQリンクならSQUAD SPを持つMSを優先する(EB/SQの動きが見られるように)
+function randomDeck() {
+  const ms = [], pl = [];
+  for (const [num, v] of Object.entries(DETAILS)) {
+    if (num.includes('_p')) continue;
+    const o = v.ocr_data || v;
+    if (!o || !o.stats || !o.cost) continue;
+    if (o.type === 'MS' && o.weapon && o.weapon.main) ms.push(num);
+    else if (o.type === 'PL' && ['殲滅', '制圧', '防衛'].includes(o.category)) pl.push(num);
+  }
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const shuffle = (arr) => arr.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  const linksOf = (n) => (getOcr(n).link_ability || []);
+  const byLink = {};
+  for (const n of pl) for (const l of linksOf(n)) (byLink[l.name] = byLink[l.name] || { pl: [], eb: false, sq: false }).pl.push(n);
+  for (const n of pl) for (const l of linksOf(n)) { if (l.is_eb_link) byLink[l.name].eb = true; if (l.is_sq_link) byLink[l.name].sq = true; }
+  const themes = Object.entries(byLink).filter(([, v]) => v.pl.length >= 4);
+  const [link, info] = pick(themes);
+  const plPick = shuffle(info.pl).slice(0, 4);
+  while (plPick.length < 5) plPick.push(pick(pl));
+  let msPool = ms.filter((n) => linksOf(n).some((l) => l.name === link));
+  if (info.eb) msPool = ms.filter((n) => (getOcr(n).special_attack || {}).echoes_beat);
+  if (info.sq) msPool = ms.filter((n) => (getOcr(n).special_attack || {}).squad_sp).concat(msPool);
+  const msPick = [];
+  const names = new Set();
+  for (const n of shuffle(msPool).concat(shuffle(ms))) {
+    const nm = getOcr(n).name;
+    if (names.has(nm)) continue;
+    names.add(nm); msPick.push(n);
+    if (msPick.length === 5) break;
+  }
+  const cards = msPick.concat(plPick);
+  return { cards, tactics: randomTactics(cards) };
+}
+
+// デッキで使える作戦カードからランダムに選ぶ(専用作戦カードがあれば優先)
+function randomTactics(cards) {
+  const active = E.buildDeck(cards, getOcr, 'ground').activeLinks;
+  const usable = (prefix) => Object.entries(E.TACTICS).filter(([id, t]) => id.startsWith(prefix) && (!t.links || t.links.some((l) => active.includes(l))));
+  const choose = (prefix) => {
+    const list = usable(prefix);
+    const special = list.filter(([, t]) => t.links);
+    const from = special.length ? special : list;
+    return from[Math.floor(Math.random() * from.length)][0];
+  };
+  return { main: choose('TM-'), sub: choose('TS-') };
+}
+
+const chosen = [null, null];
+
+function resolveDeck(side) {
+  const sel = document.getElementById('deck' + side).value;
+  const code = document.getElementById('code' + side);
+  code.style.display = sel === 'code' ? '' : 'none';
+  let deck = null;
+  if (sel === 'code') deck = parseDeckCode(code.value);
+  else if (sel === 'random') deck = chosen[side] && chosen[side].random ? chosen[side] : randomDeck();
+  else { const src = deckSources().find((s) => s.id === sel); deck = src ? { cards: src.cards.slice(0, 10), tactics: src.tactics || {} } : null; }
+  chosen[side] = deck ? { cards: deck.cards, tactics: { main: (deck.tactics || {}).main || null, sub: (deck.tactics || {}).sub || null }, random: sel === 'random' } : null;
+  syncTacticSelects(side);
+  renderPreview(side);
+}
+
+function fillTacticSelects() {
+  for (const side of [0, 1]) {
+    for (const [prefix, id] of [['TM-', 'tm' + side], ['TS-', 'ts' + side]]) {
+      const el = document.getElementById(id);
+      el.innerHTML = '<option value="">なし</option>' + Object.entries(E.TACTICS).filter(([k]) => k.startsWith(prefix))
+        .map(([k, t]) => `<option value="${k}">${esc(t.name)}${t.links ? '(AB: 【' + esc(t.links.join('】【')) + '】)' : ''}</option>`).join('');
+      el.onchange = () => {
+        if (!chosen[side]) return;
+        chosen[side].tactics[prefix === 'TM-' ? 'main' : 'sub'] = el.value || null;
+        renderPreview(side);
+      };
+    }
+  }
+}
+
+function syncTacticSelects(side) {
+  const t = (chosen[side] && chosen[side].tactics) || {};
+  document.getElementById('tm' + side).value = E.TACTICS[t.main] ? t.main : '';
+  document.getElementById('ts' + side).value = E.TACTICS[t.sub] ? t.sub : '';
+}
+
+function renderPreview(side) {
+  const pv = document.getElementById('pv' + side);
+  const err = document.getElementById('err' + side);
+  pv.innerHTML = '';
+  err.textContent = '';
+  const c = chosen[side];
+  const sel = document.getElementById('deck' + side).value;
+  if (!c) { err.textContent = sel === 'code' ? (document.getElementById('code' + side).value ? 'デッキコードを読み取れませんでした' : '') : 'デッキがありません'; return; }
+  const deck = E.buildDeck(c.cards, getOcr, document.getElementById('terrain').value, c.tactics);
+  const units = deck.units;
+  const warn = [];
+  if (units.length < 5) warn.push(`MSとPLが揃っているユニットは${units.length}組です(揃っていない枠は出撃できません)`);
+  for (const which of ['main', 'sub']) {
+    const t = E.TACTICS[c.tactics[which]];
+    if (t && t.links && !t.links.some((l) => deck.activeLinks.includes(l))) warn.push(`「${t.name}」は【${t.links.join('】【')}】が発動していないので使えません`);
+  }
+  err.textContent = warn.join(' / ');
+  const abLinks = [...new Set(Object.values(E.TACTICS).flatMap((t) => t.links || []))].filter((l) => deck.activeLinks.includes(l));
+  document.getElementById('sys' + side).innerHTML = [
+    deck.eb ? '<span class="eb">EB 有効</span>' : '<span>EB なし</span>',
+    deck.sq ? '<span class="sq">SQ 有効</span>' : '<span>SQ なし</span>',
+    abLinks.length ? `<span class="ab">AB 【${esc(abLinks.join('】【'))}】</span>` : '<span>AB なし</span>',
+  ].join('') + (deck.activeLinks.length ? `<span title="${esc(deck.activeLinks.join(' / '))}">発動リンク ${deck.activeLinks.length}</span>` : '');
+  pv.innerHTML = units.map((u) => `
+    <div class="pv"><img src="${IMG(u.msNumber)}" alt="">
+      <div><div class="nm">${esc(u.msName)} / ${esc(u.plName)}</div>
+        <div class="st">機${u.stats.mobility} 遠${u.stats.ranged} 近${u.stats.melee} HP${u.stats.hp} ・地形${esc(u.terrainRank)}</div></div>
+      <div style="text-align:right"><span class="tp tp-${esc(u.ptype)}">${esc(u.ptype)}</span><div class="st">コスト${u.cost}</div></div>
+    </div>`).join('') + (sel === 'random' ? '<button id="reroll' + side + '" style="font-size:12px">引き直す</button>' : '');
+  const rr = document.getElementById('reroll' + side);
+  if (rr) rr.onclick = () => { chosen[side] = Object.assign(randomDeck(), { random: true }); syncTacticSelects(side); renderPreview(side); };
+}
+
+function initSetup() {
+  fillTacticSelects();
+  for (const side of [0, 1]) {
+    const sel = document.getElementById('deck' + side);
+    const srcs = deckSources();
+    sel.innerHTML = srcs.map((s) => `<option value="${esc(s.id)}">${esc(s.label)}</option>`).join('');
+    const pref = readLS('abds_battle_pref') || {};
+    const want = pref['deck' + side] || (side === 0 ? srcs[0].id : 'random');
+    if (srcs.some((s) => s.id === want)) sel.value = want;
+    else if (side === 1) sel.value = 'random';
+    sel.onchange = () => { chosen[side] = null; resolveDeck(side); };
+    document.getElementById('code' + side).oninput = () => resolveDeck(side);
+    resolveDeck(side);
+  }
+  const pref = readLS('abds_battle_pref') || {};
+  if (pref.terrain) document.getElementById('terrain').value = pref.terrain;
+  if (pref.level) document.getElementById('level').value = pref.level;
+  document.getElementById('terrain').onchange = () => { renderPreview(0); renderPreview(1); };
+  document.getElementById('startBtn').onclick = startBattle;
+}
+
+// ================= 対戦 =================
+
+const G = { state: null, speed: 1, paused: false, sel: null, last: 0, acc: 0, imgs: {}, raf: 0, setupSnapshot: null, drag: null };
+const canvas = document.getElementById('field');
+const ctx = canvas.getContext('2d');
+let view = { w: 0, h: 0, scale: 0, dpr: 1 };
+
+function startBattle() {
+  const err = document.getElementById('startErr');
+  err.textContent = '';
+  if (!chosen[0] || !chosen[1]) { err.textContent = '両方のデッキを選んでください'; return; }
+  const terrain = document.getElementById('terrain').value;
+  const level = document.getElementById('level').value;
+  const decks = [0, 1].map((s) => E.buildDeck(chosen[s].cards, getOcr, terrain, chosen[s].tactics));
+  if (!decks[0].units.length || !decks[1].units.length) { err.textContent = '出撃できるユニットがありません'; return; }
+  try {
+    localStorage.setItem('abds_battle_pref', JSON.stringify({ deck0: document.getElementById('deck0').value, deck1: document.getElementById('deck1').value, terrain, level }));
+  } catch {}
+  G.setupSnapshot = { decks, terrain, level };
+  beginBattle();
+}
+
+function beginBattle() {
+  const { decks, terrain, level } = G.setupSnapshot;
+  G.state = E.createBattle({ decks, ai: { 1: { level } }, names: ['自分', 'CPU'] });
+  G.state.terrain = terrain;
+  G.sel = null; G.speed = 1; G.paused = false; G.acc = 0; G.last = performance.now(); G.drag = null;
+  for (const side of [0, 1]) for (const u of G.state.sides[side].units) {
+    if (!G.imgs[u.def.msNumber]) { const im = new Image(); im.src = IMG(u.def.msNumber); G.imgs[u.def.msNumber] = im; }
+    if (!G.imgs['pl:' + u.def.plNumber]) { const im = new Image(); im.src = IMG(u.def.plNumber); G.imgs['pl:' + u.def.plNumber] = im; }
+  }
+  document.getElementById('setup').style.display = 'none';
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('battle').style.display = 'flex';
+  setSpeedButtons();
+  document.getElementById('pauseBtn').textContent = '一時停止';
+  buildHand();
+  buildStructBars();
+  buildSysbar();
+  resize();
+  cancelAnimationFrame(G.raf);
+  G.raf = requestAnimationFrame(loop);
+}
+
+function loop(now) {
+  const dt = Math.min(0.1, (now - G.last) / 1000);
+  G.last = now;
+  const st = G.state;
+  if (!G.paused && !st.over) {
+    G.acc += dt * G.speed;
+    while (G.acc >= 0.05) { E.step(st, 0.05); G.acc -= 0.05; }
+  }
+  draw();
+  updateHud();
+  if (st.over) { showResult(); return; }
+  G.raf = requestAnimationFrame(loop);
+}
+
+// ---------- 描画 ----------
+
+function resize() {
+  const mid = document.getElementById('mid');
+  const L = E.P.FIELD_LEN;
+  const maxH = mid.clientHeight - 4;
+  const logW = window.innerWidth > 760 ? 238 : 0;
+  const maxW = Math.min(mid.clientWidth - logW - 8, 640);
+  let w = Math.min(maxW, maxH / L);
+  w = Math.max(200, Math.floor(w));
+  const h = Math.floor(w * L);
+  view = { w, h, scale: w, dpr: window.devicePixelRatio || 1 };
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  canvas.width = Math.round(w * view.dpr);
+  canvas.height = Math.round(h * view.dpr);
+}
+window.addEventListener('resize', () => { if (G.state) resize(); });
+
+const X = (x) => x * view.scale;
+const Y = (y) => y * view.scale;
+
+// 画面座標 → 戦場座標(戦場の外なら null)
+function toField(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return null;
+  return { x: (clientX - rect.left) / view.scale, y: (clientY - rect.top) / view.scale };
+}
+
+function draw() {
+  const st = G.state, P = E.P, L = P.FIELD_LEN;
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  ctx.fillStyle = TERRAIN_BG[st.terrain] || '#222';
+  ctx.fillRect(0, 0, view.w, view.h);
+
+  // 自陣/敵陣の色味
+  ctx.fillStyle = 'rgba(255,84,112,0.06)'; ctx.fillRect(0, 0, view.w, Y(L * 0.5));
+  ctx.fillStyle = 'rgba(104,239,189,0.06)'; ctx.fillRect(0, Y(L * 0.5), view.w, Y(L * 0.5));
+
+  // 出撃できる範囲(カードを選択中、またはドラッグ中)
+  const placing = (G.drag && G.drag.active) || (G.sel != null && st.sides[0].units[G.sel].state === 'hand');
+  if (placing) {
+    for (const lane of [0, 1]) {
+      const z = E.deployZone(0, lane);
+      const hot = G.drag && G.drag.pos && G.drag.pos.lane === lane;
+      ctx.fillStyle = hot ? 'rgba(255,213,74,0.22)' : 'rgba(255,213,74,0.1)';
+      ctx.fillRect(X(z.x0), Y(z.y0), X(z.x1 - z.x0), Y(z.y1 - z.y0));
+      ctx.strokeStyle = 'rgba(255,213,74,0.6)'; ctx.lineWidth = 1; ctx.setLineDash([5, 4]);
+      ctx.strokeRect(X(z.x0), Y(z.y0), X(z.x1 - z.x0), Y(z.y1 - z.y0)); ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,213,74,0.85)'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(lane === 0 ? '左レーン' : '右レーン', X((z.x0 + z.x1) / 2), Y(z.y0) + 16);
+    }
+  }
+
+  // 線: 後方ライン、レーン境界、中央の矩形
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.5;
+  for (const y of [0.18, 0.82]) { ctx.beginPath(); ctx.moveTo(0, Y(L * y)); ctx.lineTo(view.w, Y(L * y)); ctx.stroke(); }
+  const cb = P.CENTER_BLOCK;
+  ctx.beginPath(); ctx.moveTo(X(0.5), Y(L * 0.18)); ctx.lineTo(X(0.5), Y(L * cb.y0));
+  ctx.moveTo(X(0.5), Y(L * cb.y1)); ctx.lineTo(X(0.5), Y(L * 0.82)); ctx.stroke();
+  ctx.fillStyle = 'rgba(200,210,220,0.18)';
+  ctx.fillRect(X(cb.x0), Y(L * cb.y0), X(cb.x1 - cb.x0), Y(L * (cb.y1 - cb.y0)));
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.beginPath(); ctx.moveTo(0, Y(L * 0.5)); ctx.lineTo(view.w, Y(L * 0.5)); ctx.stroke();
+
+  for (const s of st.structs) drawStruct(s);
+  for (const side of [0, 1]) for (const u of st.sides[side].units) if (u.state === 'field') drawUnit(u);
+  for (const e of st.effects) drawEffect(e);
+
+  // ドラッグ中の出撃地点
+  if (G.drag && G.drag.pos) {
+    const p = G.drag.pos;
+    ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 16, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(p.x) - 6, Y(p.y)); ctx.lineTo(X(p.x) + 6, Y(p.y)); ctx.moveTo(X(p.x), Y(p.y) - 6); ctx.lineTo(X(p.x), Y(p.y) + 6); ctx.stroke();
+  }
+
+  // SQUAD RUSH 中は画面の縁を光らせる
+  for (const side of [0, 1]) {
+    const sq = st.sides[side].sq;
+    if (sq.rushLeft > 0) {
+      ctx.strokeStyle = side === 0 ? 'rgba(255,95,216,0.75)' : 'rgba(255,95,216,0.4)';
+      ctx.lineWidth = 6;
+      if (side === 0) ctx.strokeRect(3, Y(L * 0.5), view.w - 6, Y(L * 0.5) - 3);
+      else ctx.strokeRect(3, 3, view.w - 6, Y(L * 0.5) - 3);
+    }
+  }
+
+  // PLスキルのカットイン(自分は左下、CPUは右上)
+  const ci = st.cutin;
+  if (ci) {
+    const k = ci.t / ci.life;
+    ctx.save();
+    ctx.globalAlpha = k > 0.75 ? (1 - k) / 0.25 : 1;
+    const w = Math.min(view.w * 0.62, 260), h = 46;
+    const slide = Math.min(1, k / 0.12);
+    const x = ci.side === 0 ? -w + w * slide + 6 : view.w - w * slide - 6;
+    const y = ci.side === 0 ? view.h * 0.86 - h : view.h * 0.14;
+    ctx.fillStyle = 'rgba(10,20,30,0.88)'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = ci.side === 0 ? '#68efbd' : '#ff5470'; ctx.fillRect(ci.side === 0 ? x : x + w - 4, y, 4, h);
+    const img = G.imgs['pl:' + ci.number];
+    if (img && img.complete && img.naturalWidth) ctx.drawImage(img, img.naturalWidth * 0.2, img.naturalHeight * 0.08, img.naturalWidth * 0.6, img.naturalWidth * 0.6, ci.side === 0 ? x + 6 : x + w - h - 4, y + 3, h - 6, h - 6);
+    const tx = ci.side === 0 ? x + h + 6 : x + 10;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#7fd4ff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('PL SKILL  ' + ci.pl, tx, y + 16);
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 14px sans-serif'; ctx.fillText(ci.skill, tx, y + 36, w - h - 14);
+    ctx.restore();
+  }
+
+  // 発動時の帯(SQUAD RUSH / ECHOES BEAT / 作戦カード)
+  const b = st.banner;
+  if (b) {
+    const k = b.t / b.life;
+    ctx.save();
+    ctx.globalAlpha = k < 0.15 ? k / 0.15 : k > 0.75 ? (1 - k) / 0.25 : 1;
+    const cy = view.h * (b.side === 0 ? 0.62 : 0.38);
+    ctx.fillStyle = b.text === 'SQUAD RUSH' ? 'rgba(255,95,216,0.85)' : b.text === 'ECHOES BEAT' ? 'rgba(255,157,61,0.85)' : 'rgba(255,224,130,0.85)';
+    ctx.fillRect(0, cy - 20, view.w, 40);
+    ctx.fillStyle = '#0b1016'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText((b.side === 1 ? '敵 ' : '') + b.text, view.w / 2, cy);
+    ctx.restore();
+  }
+}
+
+function drawStruct(s) {
+  const col = s.side === 0 ? '#68efbd' : '#ff5470';
+  const r = X(s.radius);
+  const x = X(s.x), y = Y(s.y);
+  ctx.save();
+  if (s.hp <= 0) {
+    ctx.strokeStyle = 'rgba(160,160,160,0.6)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke();
+    ctx.restore(); return;
+  }
+  if (E.isDefended(G.state, s)) {
+    ctx.strokeStyle = 'rgba(61,220,132,0.7)'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.arc(x, y, X(E.P.DEFEND_RADIUS + s.radius), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (G.state.sides[s.side].structGuard.length) {
+    ctx.strokeStyle = 'rgba(255,224,130,0.8)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, r * 1.6, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.fillStyle = '#0d141c'; ctx.strokeStyle = col; ctx.lineWidth = 2.5;
+  if (s.kind === 'ship') {
+    ctx.beginPath();
+    ctx.moveTo(x - r * 1.4, y); ctx.lineTo(x - r * 0.8, y - r * 0.7); ctx.lineTo(x + r * 0.8, y - r * 0.7);
+    ctx.lineTo(x + r * 1.4, y); ctx.lineTo(x + r * 0.8, y + r * 0.7); ctx.lineTo(x - r * 0.8, y + r * 0.7); ctx.closePath();
+  } else {
+    ctx.beginPath(); ctx.rect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = col; ctx.font = `bold ${Math.max(10, r * 0.7)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(s.kind === 'ship' ? '戦艦' : '拠点', x, y);
+  const bw = r * 2.4, by = s.side === 0 ? y + r + 6 : y - r - 10;
+  ctx.fillStyle = '#26313d'; ctx.fillRect(x - bw / 2, by, bw, 4);
+  ctx.fillStyle = col; ctx.fillRect(x - bw / 2, by, bw * s.hp / s.maxHp, 4);
+  ctx.fillStyle = '#cfd8e3'; ctx.font = '10px sans-serif';
+  ctx.fillText(String(Math.ceil(s.hp)), x, s.side === 0 ? by + 12 : by - 6);
+  ctx.restore();
+}
+
+function drawUnit(u) {
+  const x = X(u.x), y = Y(u.y), r = Math.max(10, X(0.032));
+  const sideCol = u.side === 0 ? '#68efbd' : '#ff5470';
+  const img = G.imgs[u.def.msNumber];
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.closePath();
+  ctx.fillStyle = '#000'; ctx.fill();
+  if (img && img.complete && img.naturalWidth) {
+    ctx.save(); ctx.clip();
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    ctx.drawImage(img, iw * 0.15, ih * 0.12, iw * 0.7, iw * 0.7, x - r, y - r, r * 2, r * 2);
+    ctx.restore();
+  }
+  ctx.lineWidth = 3; ctx.strokeStyle = sideCol; ctx.stroke();
+  ctx.lineWidth = 2; ctx.strokeStyle = TYPE_COLOR[u.def.ptype];
+  ctx.beginPath(); ctx.arc(x, y, r + 3, 0, Math.PI * 2); ctx.stroke();
+  if (u.side === 0 && G.sel === u.def.slot) {
+    ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r + 7, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (u.buffs.some((b) => b.stat === 'stun')) { ctx.fillStyle = '#ffd54a'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('STUN', x, y - r - 12); }
+  else if (u.buffs.length) {
+    const up = u.buffs.filter(E.isPositive).length, down = u.buffs.length - up;
+    ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    if (up) { ctx.fillStyle = '#ffd54a'; ctx.fillText('▲', x + r + 4, y - r); }
+    if (down) { ctx.fillStyle = '#b388ff'; ctx.fillText('▼', x - r - 4, y - r); }
+  }
+  const bw = r * 2.2;
+  ctx.fillStyle = '#26313d'; ctx.fillRect(x - bw / 2, y + r + 5, bw, 4);
+  ctx.fillStyle = sideCol; ctx.fillRect(x - bw / 2, y + r + 5, bw * Math.max(0, u.hp) / u.def.stats.hp, 4);
+  ctx.restore();
+}
+
+const BEAM_COLOR = { SP: '#c9a6ff', EB: '#ff9d3d', SQ: '#ff5fd8' };
+function drawEffect(e) {
+  const k = e.t / e.life;
+  ctx.save();
+  ctx.globalAlpha = 1 - k;
+  if (e.type === 'shot') {
+    ctx.strokeStyle = e.side === 0 ? '#9fffe0' : '#ff9fb0'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(X(e.x), Y(e.y)); ctx.lineTo(X(e.tx), Y(e.ty)); ctx.stroke();
+  } else if (e.type === 'slash') {
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+    const mx = X(e.tx), my = Y(e.ty);
+    ctx.beginPath(); ctx.arc(mx, my, 10, -2.2 + k, -0.6 + k); ctx.stroke();
+  } else if (e.type === 'beam') {
+    ctx.strokeStyle = BEAM_COLOR[e.color] || BEAM_COLOR.SP; ctx.lineWidth = 6 * (1 - k) + 1;
+    ctx.beginPath(); ctx.moveTo(X(e.x), Y(e.y)); ctx.lineTo(X(e.tx), Y(e.ty)); ctx.stroke();
+  } else if (e.type === 'ring') {
+    ctx.strokeStyle = e.color === 'boom' ? '#ffb347' : e.color === 'pl' ? '#7fd4ff' : '#ffd54a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(X(e.x), Y(e.y), X(e.r) * (0.4 + k), 0, Math.PI * 2); ctx.stroke();
+  } else if (e.type === 'num') {
+    ctx.fillStyle = e.crit ? '#ffd54a' : '#ffffff';
+    ctx.font = `bold ${e.crit ? 14 : 11}px sans-serif`; ctx.textAlign = 'center';
+    ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 3;
+    const y = Y(e.y) - 14 - k * 18;
+    ctx.strokeText(e.text, X(e.x), y); ctx.fillText(e.text, X(e.x), y);
+  }
+  ctx.restore();
+}
+
+// ---------- 手札、耐久ゲージ、システムバー ----------
+
+function buildHand() {
+  const hand = document.getElementById('hand');
+  hand.innerHTML = G.state.sides[0].units.map((u, i) => `
+    <div class="card" id="card${i}">
+      <div class="art" style="background-image:url('${IMG(u.def.msNumber)}')" data-sel="${i}" title="${esc(skillTitle(u.def))}">
+        <span class="cost" id="cc${i}">${u.def.cost}</span><span class="tp tp-${esc(u.def.ptype)}">${esc(u.def.ptype)}</span>
+        ${u.def.skill ? `<span class="plchip" id="pl${i}">PL</span>` : ''}
+        <div class="state" id="cs${i}"></div>
+      </div>
+      <div class="nm">${esc(u.def.msName)}</div>
+      <div class="hp"><i id="chp${i}"></i></div>
+      <div class="acts">
+        <button class="ab" id="ab${i}" title="${esc(abilityTitle(u.def))}">AB</button>
+        <button class="sp" id="sp${i}">SP</button>
+        ${u.def.ptype === '防衛' ? `<button class="sw" id="sw${i}">拠点変更 3</button>` : ''}
+      </div>
+    </div>`).join('');
+  hand.querySelectorAll('[data-sel]').forEach((el) => el.addEventListener('pointerdown', (ev) => startDrag(ev, +el.dataset.sel)));
+  G.state.sides[0].units.forEach((u, i) => {
+    document.getElementById('ab' + i).onclick = () => E.useAbility(G.state, 0, i);
+    document.getElementById('sp' + i).onclick = () => E.useSP(G.state, 0, i);
+    const sw = document.getElementById('sw' + i);
+    if (sw) sw.onclick = () => E.switchDefense(G.state, 0, i);
+  });
+  const pips = document.getElementById('spPips');
+  pips.innerHTML = Array.from({ length: E.P.SP_MAX }, () => '<i><s></s></i>').join('');
+}
+
+const STRUCT_LABEL = (s) => (s.kind === 'ship' ? '戦艦' : s.lane === 0 ? '左拠点' : '右拠点');
+function buildStructBars() {
+  for (const side of [0, 1]) {
+    const ss = G.state.structs.filter((s) => s.side === side).sort((a, b) => (a.kind === 'ship' ? -1 : b.kind === 'ship' ? 1 : a.lane - b.lane));
+    document.getElementById('sbars' + side).innerHTML = ss.map((s) =>
+      `<div class="sbar ${s.kind}" id="sb${s.id}"><span>${STRUCT_LABEL(s)}</span> <b id="sbn${s.id}">${s.maxHp}</b><div class="bar"><i id="sbi${s.id}" style="width:100%"></i></div></div>`).join('');
+  }
+}
+
+function buildSysbar() {
+  const me = G.state.sides[0];
+  for (const [which, id, key] of [['main', 'tacMain', 'Q'], ['sub', 'tacSub', 'E']]) {
+    const btn = document.getElementById(id);
+    const t = me.tactics[which];
+    btn.style.display = t ? '' : 'none';
+    if (!t) continue;
+    btn.textContent = `${which === 'main' ? 'メイン' : 'サブ'}: ${t.def.name}`;
+    btn.title = `${t.def.text}${t.locked ? '\n(【' + t.def.links.join('】【') + '】が発動していないので使えません)' : ''}\nキー: ${key}`;
+    btn.onclick = () => E.useTactic(G.state, 0, which);
+  }
+  document.getElementById('ebBox').style.display = me.eb.enabled ? '' : 'none';
+  document.getElementById('ebPips').innerHTML = Array.from({ length: E.P.EB_MAX }, () => '<i></i>').join('');
+  document.getElementById('sqBox').style.display = me.sq.enabled ? '' : 'none';
+  document.getElementById('rushBtn').onclick = () => E.startRush(G.state, 0);
+}
+
+function abilityTitle(def) {
+  const a = def.ability;
+  if (!a) return 'MSアビリティなし';
+  const how = a.auto ? '出撃時に自動発動' : `コスト${a.cost}`;
+  const sim = a.simulated ? '' : '(効果はシミュ未対応。使うと「MSアビリティ発動時」のPLスキルは発動します)';
+  return `${a.name}(${how})${sim}\n${a.description}`;
+}
+function skillTitle(def) {
+  const s = def.skill;
+  const lines = [`${def.msName} / ${def.plName}`];
+  if (s) {
+    lines.push(`PLスキル「${s.name}」${s.isEB ? '[EB]' : ''}${s.isSQ ? '[SQ]' : ''}`, `条件: ${s.triggerText || '-'}`, `効果: ${s.effectText || '-'}`);
+    if (s.rushText) lines.push(`SQUAD RUSH中: ${s.rushText}`);
+    if (!s.actions.length && !s.rush.length) lines.push('(このシミュでは効果未実装)');
+  }
+  return lines.join('\n');
+}
+
+function selectCard(i) {
+  const st = G.state;
+  const u = st.sides[0].units[i];
+  if (!u || st.over) return;
+  G.sel = G.sel === i ? null : i;
+}
+
+// ---------- ドラッグ&ドロップで出撃 ----------
+
+function dropPos(clientX, clientY) {
+  const f = toField(clientX, clientY);
+  if (!f || f.y < E.P.FIELD_LEN * 0.5) return null;
+  const lane = f.x < 0.5 ? 0 : 1;
+  const z = E.deployZone(0, lane);
+  return { lane, x: Math.min(z.x1, Math.max(z.x0, f.x)), y: Math.min(z.y1, Math.max(z.y0, f.y)) };
+}
+
+function startDrag(ev, slot) {
+  const u = G.state && G.state.sides[0].units[slot];
+  if (!u || G.state.over) return;
+  ev.preventDefault();
+  G.drag = { slot, x0: ev.clientX, y0: ev.clientY, active: false, pos: null, canPlace: u.state === 'hand' };
+  const ghost = document.getElementById('dragGhost');
+  ghost.style.backgroundImage = `url('${IMG(u.def.msNumber)}')`;
+}
+
+document.addEventListener('pointermove', (ev) => {
+  const d = G.drag;
+  if (!d) return;
+  if (!d.active && Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) > 8 && d.canPlace) {
+    d.active = true;
+    G.sel = d.slot;
+  }
+  if (!d.active) return;
+  const ghost = document.getElementById('dragGhost');
+  ghost.style.display = 'block';
+  ghost.style.left = ev.clientX + 'px';
+  ghost.style.top = ev.clientY + 'px';
+  d.pos = dropPos(ev.clientX, ev.clientY);
+});
+
+document.addEventListener('pointerup', (ev) => {
+  const d = G.drag;
+  if (!d) return;
+  G.drag = null;
+  document.getElementById('dragGhost').style.display = 'none';
+  if (!d.active) { selectCard(d.slot); return; } // 動かさずに離したら選択だけ
+  const pos = dropPos(ev.clientX, ev.clientY);
+  if (pos && E.deploy(G.state, 0, d.slot, pos.lane, pos)) G.sel = null;
+});
+
+document.addEventListener('pointercancel', () => {
+  G.drag = null;
+  document.getElementById('dragGhost').style.display = 'none';
+});
+
+// タップ: 出撃中の自ユニットを選択、または選択中の手札をその地点に出撃
+canvas.addEventListener('pointerdown', (ev) => {
+  const st = G.state;
+  if (!st || st.over || G.drag) return;
+  const f = toField(ev.clientX, ev.clientY);
+  if (!f) return;
+  const placing = G.sel != null && st.sides[0].units[G.sel].state === 'hand';
+  const hit = st.sides[0].units.find((u) => u.state === 'field' && Math.hypot(u.x - f.x, u.y - f.y) < 0.05);
+  if (hit && !placing) { G.sel = hit.def.slot; return; }
+  if (!placing) return;
+  const pos = dropPos(ev.clientX, ev.clientY);
+  if (pos && E.deploy(st, 0, G.sel, pos.lane, pos)) G.sel = null;
+});
+
+document.addEventListener('keydown', (ev) => {
+  const st = G.state;
+  if (!st || document.getElementById('battle').style.display === 'none') return;
+  if (ev.key >= '1' && ev.key <= '5') { selectCard(+ev.key - 1); return; }
+  if (ev.key === ' ') { ev.preventDefault(); togglePause(); return; }
+  if (ev.key === 'q') { E.useTactic(st, 0, 'main'); return; }
+  if (ev.key === 'e') { E.useTactic(st, 0, 'sub'); return; }
+  if (ev.key === 'r') { E.startRush(st, 0); return; }
+  if (G.sel == null) return;
+  const u = st.sides[0].units[G.sel];
+  if ((ev.key === 'ArrowLeft' || ev.key === 'a') && u.state === 'hand') { if (E.deploy(st, 0, G.sel, 0)) G.sel = null; }
+  else if ((ev.key === 'ArrowRight' || ev.key === 'd') && u.state === 'hand') { if (E.deploy(st, 0, G.sel, 1)) G.sel = null; }
+  else if (ev.key === 'ArrowUp' || ev.key === 'w') E.useAbility(st, 0, G.sel);
+  else if (ev.key === 'ArrowDown' || ev.key === 's') E.useSP(st, 0, G.sel);
+  else if (ev.key === 'x') E.switchDefense(st, 0, G.sel);
+});
+
+let lastLogLen = -1;
+const lastStructHp = {};
+function updateHud() {
+  const st = G.state;
+  document.getElementById('count').firstChild.nodeValue = String(Math.ceil(st.count));
+  for (const side of [0, 1]) {
+    document.getElementById('pct' + side).textContent = Math.ceil(E.structPercent(st, side) * 100) + '%';
+  }
+  for (const s of st.structs) {
+    const el = document.getElementById('sb' + s.id);
+    if (!el) continue;
+    document.getElementById('sbi' + s.id).style.width = (s.hp / s.maxHp * 100) + '%';
+    document.getElementById('sbn' + s.id).textContent = s.hp > 0 ? Math.ceil(s.hp) : '撃破';
+    el.classList.toggle('dead', s.hp <= 0);
+    el.classList.toggle('hit', lastStructHp[s.id] != null && s.hp < lastStructHp[s.id]);
+    lastStructHp[s.id] = s.hp;
+  }
+  const me = st.sides[0];
+  document.getElementById('costNum').textContent = Math.floor(me.cost);
+  document.getElementById('spNum').textContent = Math.floor(me.sp);
+  document.querySelectorAll('#spPips s').forEach((s, i) => { s.style.transform = `scaleX(${Math.max(0, Math.min(1, me.sp - i))})`; });
+  me.units.forEach((u, i) => {
+    const card = document.getElementById('card' + i);
+    card.classList.toggle('sel', G.sel === i);
+    const cost = E.deployCost(st, 0, i);
+    const cc = document.getElementById('cc' + i);
+    cc.textContent = cost;
+    cc.style.color = cost < u.def.cost ? '#68efbd' : '';
+    const cs = document.getElementById('cs' + i);
+    let label = '';
+    if (u.state === 'repair') label = `修理中<br>${Math.ceil(u.repairLeft)}秒`;
+    else if (u.state === 'hand' && me.cost < cost) label = 'コスト不足';
+    cs.innerHTML = label;
+    cs.style.display = label ? '' : 'none';
+    document.getElementById('chp' + i).style.width = (u.state === 'field' ? Math.max(0, u.hp) / u.def.stats.hp * 100 : u.state === 'hand' ? 100 : 0) + '%';
+    const ab = document.getElementById('ab' + i), sp = document.getElementById('sp' + i), sw = document.getElementById('sw' + i);
+    const canAb = E.canUseAbility(st, 0, i), canSp = E.canUseSP(st, 0, i);
+    ab.disabled = !canAb; sp.disabled = !canSp;
+    ab.classList.toggle('ready', canAb); sp.classList.toggle('ready', canSp);
+    if (u.def.ability) ab.title = abilityTitle(u.def);
+    if (u.state === 'field' && u.abilityCd > 0 && u.def.ability && !u.def.ability.auto) ab.textContent = `AB ${Math.ceil(u.abilityCd)}s`;
+    else ab.textContent = 'AB' + (u.def.ability && !u.def.ability.auto ? ' ' + u.def.ability.cost : '');
+    // 戦術技はEB/SQUAD SPに置き換わることがある
+    const m = E.spMode(st, 0, i);
+    sp.textContent = m ? (m.mode === 'EB' ? `EB${m.ebLevel} SP${m.cost}` : m.mode === 'SQ' ? `SQSP ${m.cost}` : `SP ${m.cost}`) : 'SP';
+    sp.classList.toggle('eb', !!m && m.mode === 'EB');
+    sp.classList.toggle('sq', !!m && m.mode === 'SQ');
+    sp.title = m ? `${m.name}(SP${m.cost} 威力${m.power})\n${m.description}` : '戦術技なし';
+    if (sw) sw.disabled = !E.canSwitchDefense(st, 0, i);
+    // PLスキル: 発動直後は明るく、効果が続いている間は点灯
+    const pl = document.getElementById('pl' + i);
+    if (pl) {
+      const srcs = ['pl' + u.id, 'cond' + u.id, 'rush' + u.id];
+      const active = u.state === 'field' && me.units.some((x) => x.buffs.some((b) => b.src && srcs.some((p) => b.src === p || b.src.startsWith(p + '#'))));
+      pl.classList.toggle('fire', st.time - u.plFiredAt < 1.5);
+      pl.classList.toggle('on', active);
+    }
+  });
+
+  // 作戦カード、EB、SQ
+  for (const [which, id] of [['main', 'tacMain'], ['sub', 'tacSub']]) {
+    const t = me.tactics[which];
+    if (!t) continue;
+    const btn = document.getElementById(id);
+    btn.disabled = !E.canUseTactic(st, 0, which);
+    btn.classList.toggle('used', t.used);
+  }
+  if (me.eb.enabled) document.querySelectorAll('#ebPips i').forEach((p, i) => p.classList.toggle('on', i < me.eb.level));
+  if (me.sq.enabled) {
+    const rush = me.sq.rushLeft > 0;
+    document.querySelector('#sqBar > i').style.width = (rush ? me.sq.rushLeft / E.P.SQ_RUSH_TIME * 100 : me.sq.gauge / E.P.SQ_MAX * 100) + '%';
+    const rb = document.getElementById('rushBtn');
+    rb.disabled = !E.canRush(st, 0);
+    rb.classList.toggle('ready', E.canRush(st, 0));
+    rb.textContent = rush ? `RUSH ${Math.ceil(me.sq.rushLeft)}s` : 'SQUAD RUSH';
+  }
+  const cpu = st.sides[1];
+  const parts = [];
+  if (cpu.eb.enabled) parts.push(`EB Lv.${cpu.eb.level}`);
+  if (cpu.sq.enabled) parts.push(cpu.sq.rushLeft > 0 ? `RUSH中 ${Math.ceil(cpu.sq.rushLeft)}s` : `SQ ${Math.floor(cpu.sq.gauge)}%`);
+  for (const which of ['main', 'sub']) { const t = cpu.tactics[which]; if (t) parts.push(`${which === 'main' ? 'メイン' : 'サブ'}${t.used ? '使用済' : '残'}`); }
+  document.getElementById('cpuSys').textContent = parts.join(' / ');
+
+  const hint = document.getElementById('deployHint');
+  hint.textContent = '出撃する場所をタップ(カードはドラッグでも出撃できます)';
+  hint.style.display = G.sel != null && me.units[G.sel].state === 'hand' && !G.drag ? '' : 'none';
+  if (st.log.length !== lastLogLen || st.over) {
+    lastLogLen = st.log.length;
+    const el = document.getElementById('log');
+    el.innerHTML = st.log.slice(-80).reverse().map((l) => `<div class="s${l.side}">${l.count} ${esc(l.text)}</div>`).join('');
+  }
+}
+
+function togglePause() {
+  G.paused = !G.paused;
+  document.getElementById('pauseBtn').textContent = G.paused ? '再開' : '一時停止';
+}
+function setSpeedButtons() {
+  document.getElementById('speed1').classList.toggle('on', G.speed === 1);
+  document.getElementById('speed2').classList.toggle('on', G.speed === 2);
+}
+document.getElementById('pauseBtn').onclick = togglePause;
+document.getElementById('speed1').onclick = () => { G.speed = 1; setSpeedButtons(); };
+document.getElementById('speed2').onclick = () => { G.speed = 2; setSpeedButtons(); };
+document.getElementById('quitBtn').onclick = () => {
+  if (!G.state.over && !confirm('対戦を終了して設定に戻りますか?')) return;
+  cancelAnimationFrame(G.raf);
+  backToSetup();
+};
+
+function showResult() {
+  const st = G.state;
+  const t = document.getElementById('resTitle');
+  t.textContent = st.winner === 0 ? 'WIN' : st.winner === 1 ? 'LOSE' : 'DRAW';
+  t.className = st.winner === 0 ? 'win' : st.winner === 1 ? 'lose' : '';
+  const a = Math.round(E.structPercent(st, 0) * 100), b = Math.round(E.structPercent(st, 1) * 100);
+  document.getElementById('resReason').textContent = `${st.reason} / 残り耐久 自分${a}% CPU${b}% / 経過${Math.round(st.time)}秒`;
+  document.getElementById('result').style.display = 'flex';
+}
+document.getElementById('againBtn').onclick = beginBattle;
+document.getElementById('backBtn').onclick = backToSetup;
+function backToSetup() {
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('battle').style.display = 'none';
+  document.getElementById('setup').style.display = '';
+  G.state = null;
+}
+
+// ================= 起動 =================
+
+(async function init() {
+  try {
+    const [d, s] = await Promise.all([
+      fetch('./data/card_details.json').then((r) => r.json()),
+      fetch('./decks.json').then((r) => (r.ok ? r.json() : [])).catch(() => []),
+    ]);
+    DETAILS = d;
+    SAMPLES = Array.isArray(s) ? s : [];
+  } catch (e) {
+    document.getElementById('loading').textContent = 'カードデータの読み込みに失敗しました: ' + e.message;
+    return;
+  }
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('setup').style.display = '';
+  document.getElementById('docLink').href = 'https://github.com/sekimiya/abds/blob/gh-pages/docs/BATTLE_SIM_ESTIMATES.md';
+  initSetup();
+})();
+</script>
+</body>
+</html>
