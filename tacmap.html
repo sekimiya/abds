@@ -35,9 +35,15 @@ a { color: var(--mine); }
 #top { width: 100%; max-width: 560px; display: flex; gap: 6px; align-items: center; padding: calc(6px + env(safe-area-inset-top)) 8px 4px; }
 #top h1 { font-size: 15px; margin: 0 auto 0 2px; white-space: nowrap; }
 #top h1 small { font-size: 10px; color: var(--gold); margin-left: 3px; vertical-align: top; }
-#backBtn { flex: none; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line);
-  border-radius: 50%; color: var(--text); text-decoration: none; font-size: 20px; line-height: 1; padding-bottom: 2px; background: var(--panel2); }
-@media (max-width: 420px) { #top h1 { font-size: 13px; } #top button { padding: 5px 7px; } }
+#top h1 { cursor: pointer; }
+#top h1 .q { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-left: 3px; border-radius: 50%;
+  border: 1px solid var(--muted); color: var(--muted); font-size: 10px; font-style: normal; vertical-align: 2px; }
+/* 左上の円形ボタン「デッキシミュへ」(デッキシミュ右上の「戦術マップへ」と同じ形) */
+#backBtn { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 2px solid #68efbd; background: #10241c; color: #68efbd;
+  display: flex; align-items: center; justify-content: center; text-decoration: none; box-shadow: 0 0 8px rgba(104,239,189,.35); }
+#backBtn span { display: block; font-size: 8px; line-height: 1.05; font-weight: 800; text-align: center; }
+#top > button { white-space: nowrap; }
+@media (max-width: 420px) { #top h1 { font-size: 12px; } #app #top > button { padding: 5px 5px; } #top { gap: 4px; padding-left: 6px; padding-right: 6px; } }
 #top button { font-size: 12px; padding: 5px 9px; }
 
 .tray { width: 100%; max-width: 560px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; padding: 3px 8px; }
@@ -146,6 +152,34 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
 /* スマホで不意に拡大されないように: ダブルタップ拡大を止め、入力欄は16px以上にする(iOSは16px未満の欄を触ると拡大する) */
 html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 select, textarea, input { font-size: 16px; }
+/* ---------- PC(広い画面): 左にデッキと地形、中央に戦場、右に詳細を常に出す ---------- */
+body.desk #app { padding: 0 372px 0 340px; }
+body.desk #top, body.desk .tray, body.desk .tray-label { max-width: 680px; }
+body.desk #deckBtn, body.desk #deckClose { display: none; }
+body.desk #deckSheet { display: block !important; position: fixed; inset: 0 auto 0 0; width: 340px; background: none; z-index: 5; }
+body.desk #deckSheet .inner { height: 100%; max-height: none; border-radius: 0; border-width: 0 1px 0 0; padding-top: 14px; }
+body.desk #info { display: block !important; left: auto !important; right: 0 !important; top: 0 !important; height: 100% !important; width: 372px !important;
+  border-radius: 0; border-width: 0 0 0 2px; border-style: solid; background: var(--bg); text-shadow: none; padding: 12px 14px 16px; font-size: 12px; }
+body.desk #info .infotop { top: -12px; margin: -12px -14px 6px; padding: 10px 14px 6px; background: var(--bg); }
+body.desk #info .cardwrap { max-width: 260px; margin-left: auto; margin-right: auto; }
+body.desk #info .empty { color: var(--muted); font-size: 13px; line-height: 1.8; padding-top: 30vh; text-align: center; }
+body.desk .tc { height: 78px; }
+body.desk canvas#field { cursor: default; }
+/* 使い方 */
+#howto { position: fixed; inset: 0; z-index: 45; background: rgba(0,0,0,.65); display: none; align-items: center; justify-content: center; padding: 12px; }
+#howto .inner { width: 100%; max-width: 560px; max-height: 100%; overflow-y: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); font-size: 13px; line-height: 1.7; -webkit-user-select: text; user-select: text; }
+#howto .hhead { display: flex; justify-content: space-between; align-items: center; position: sticky; top: -14px; background: var(--bg); margin: -14px -16px 0; padding: 12px 16px 8px; }
+#howto .hhead b { font-size: 16px; }
+#howto .lead { color: var(--muted); margin: 6px 0 4px; }
+#howto h3 { font-size: 14px; margin: 14px 0 4px; display: flex; align-items: center; gap: 6px; }
+#howto h3 .n { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; background: var(--mine); color: #04140e; font-size: 12px; align-items: center; justify-content: center; }
+#howto ul { margin: 0; padding-left: 18px; }
+#howto li { margin: 3px 0; }
+#howto b.cpu { color: var(--cpu); } #howto b.mine { color: var(--mine); }
+#howto .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin: 4px 0 6px; font-size: 12px; }
+#howto .legend div { display: flex; align-items: center; gap: 6px; }
+#howto .legend svg { flex: none; }
 </style>
 </head>
 <body>
@@ -153,8 +187,8 @@ select, textarea, input { font-size: 16px; }
 
 <div id="app">
   <div id="top">
-    <a id="backBtn" href="./mobile.html" title="デッキシミュに戻る" aria-label="デッキシミュに戻る">&lsaquo;</a>
-    <h1>戦術マップ<small>β</small></h1>
+    <a id="backBtn" href="./mobile.html" title="デッキシミュへ" aria-label="デッキシミュへ"><span>デッキ<br>シミュへ</span></a>
+    <h1 id="howtoBtn" title="使い方">戦術マップ<small>β</small><i class="q">?</i></h1>
     <button id="deckBtn">デッキ</button>
     <button id="lockBtn" title="誰が誰をロックしているかの矢印を切り替え">ロック</button>
     <button id="nameBtn" title="ユニットの下の表示を切り替え(名前とゲージ / 名前 / なし)">表示</button>
@@ -192,18 +226,68 @@ select, textarea, input { font-size: 16px; }
   <div class="err" id="err1"></div>
   <div class="tacsel"><div><label>メイン作戦カード</label><select id="tm1"></select></div><div><label>サブ作戦カード</label><select id="ts1"></select></div></div>
   <div id="pv1"></div>
-  <p class="note">
-    使い方: 上下のカードを戦場へドラッグすると、離した場所に置けます。置いたユニットはドラッグで動かせ、戦場の外へ出して離すと手札に戻ります。
-    ユニットやカードをタップすると、ステータス、武装と射程、戦術技、MSアビリティ、PLスキル、射程に入っている敵が出ます。
-    ユニットの下にはMS名とPL名(水色)、遠/近攻撃力・HP・機動力のゲージが出ます(1400で満タン、超えた分は右端に白い印。上の「ゲージ」ボタンで名前だけ/なしに切り替え。数値はタップで出る説明欄に)。円は武器の攻撃範囲で、常に表示します(メイン武装=赤、サブ武装=青。自分は実線、相手は点線)。選んだユニットは戦術技(紫、EB=橙、SQUAD SP=桃、ユニテッドSP=緑)とMSアビリティ(黄)の射程も出ます。
-    拠点と戦艦は、触って左右(または上下)にドラッグすると耐久を増減でき、ダブルタップで満タンに戻ります。自分の戦艦の左横の残り時間(TIME、緑のゲージ)も同じ操作で増減でき、ダブルタップで180に戻ります。拠点と戦艦は少し長押しすると「破壊する」「満タンに戻す」のメニューが出ます。耐久は指揮官Lv40の値(戦艦1020、拠点720)です。戦艦の横のコスト(上限25)は、ユニットを戦場に出すとそのコストぶん減り、手札に戻すと戻ります(足りないときは赤で不足と表示)。耐久と同じ操作で手で増減もでき、ダブルタップで開始時の15に戻ります。矢印は誰が誰をロックしているかで、置いた位置から自動で付け替わります(殲滅=近くの敵ユニット、いなければレーンの拠点、制圧=レーンの拠点、防衛=守る拠点に近づいた敵)。実線は射程内、点線は射程外です。ロックの決め方、射程の距離、移動時間は公式に公開されていないため、動画から推定した値です(β版)。
-  </p>
+  <button id="howtoBtn2" style="width:100%;margin-top:12px">使い方を見る</button>
+</div></div>
+
+<div id="howto" role="dialog" aria-label="戦術マップの使い方"><div class="inner">
+  <div class="hhead"><b>戦術マップの使い方</b><button id="howtoClose" class="primary">閉じる</button></div>
+  <p class="lead">デッキのユニットを戦場に置いて、射程の届き方やロックの向き、コストや拠点の状況を確かめるためのマップです。</p>
+
+  <h3><span class="n">1</span>ユニットを置く・動かす</h3>
+  <ul>
+    <li>上の段が<b class="cpu">相手</b>、下の段が<b class="mine">自分</b>の手札です。カードを戦場へ<b>ドラッグ</b>して離すと、その場所に置けます。</li>
+    <li>置いたユニットはドラッグで動かせます。戦場の外まで出して離すと手札に戻ります。</li>
+    <li>置くとそのユニットのコストが減り、手札に戻すと返ってきます。</li>
+  </ul>
+
+  <h3><span class="n">2</span>戦場の見方</h3>
+  <div class="legend">
+    <div><svg width="34" height="14"><line x1="2" y1="7" x2="32" y2="7" stroke="#ff4d4d" stroke-width="2"/></svg>メイン武装の射程</div>
+    <div><svg width="34" height="14"><line x1="2" y1="7" x2="32" y2="7" stroke="#4da3ff" stroke-width="2"/></svg>サブ武装の射程</div>
+    <div><svg width="34" height="14"><line x1="2" y1="7" x2="32" y2="7" stroke="#ccc" stroke-width="2"/></svg>自分のユニット(実線)</div>
+    <div><svg width="34" height="14"><line x1="2" y1="7" x2="32" y2="7" stroke="#ccc" stroke-width="2" stroke-dasharray="5 4"/></svg>相手のユニット(点線)</div>
+    <div><svg width="34" height="14"><line x1="2" y1="7" x2="26" y2="7" stroke="#68efbd" stroke-width="2"/><path d="M32 7 L25 3 L25 11 Z" fill="#68efbd"/></svg>ロック(射程内)</div>
+    <div><svg width="34" height="14"><line x1="2" y1="7" x2="26" y2="7" stroke="#68efbd" stroke-width="2" stroke-dasharray="5 3"/><path d="M32 7 L25 3 L25 11 Z" fill="#68efbd"/></svg>ロック(射程外で近づく)</div>
+  </div>
+  <ul>
+    <li>矢印は「誰が誰を狙うか」です。置いた位置から自動で付け替わります(殲滅は近くの敵、制圧はレーンの拠点、防衛は守る拠点に近づいた敵)。</li>
+    <li>ユニットの下のゲージは上から<b style="color:#ef5350">遠距離</b>・<b style="color:#ce93d8">近距離</b>・<b style="color:#66bb6a">HP</b>・<b style="color:#42a5f5">機動力</b>です。</li>
+  </ul>
+
+  <h3><span class="n">3</span>詳細を見る</h3>
+  <ul>
+    <li>ユニットや手札のカードを<b>タップ</b>すると詳細が出ます。一番上に合計ステータスと各種射程、その下にカード、戦術技、MSアビリティ、PLスキル、ロック、敵との距離です。</li>
+    <li>カード右下の小さいPLカードをタップするとパイロット詳細に切り替わります。</li>
+    <li>戦場の何もない所をタップすると閉じます。</li>
+  </ul>
+
+  <h3><span class="n">4</span>拠点・戦艦・コスト・残り時間</h3>
+  <ul>
+    <li>拠点と戦艦、戦艦の横のコスト(右)と残り時間 TIME(左)は、<b>左右にドラッグ</b>で増減します。<b>ダブルタップ</b>で元の値に戻ります。</li>
+    <li>拠点と戦艦を<b>少し長押し</b>すると「破壊する」「満タンに戻す」を選べます。拠点が壊れると、ロックの向きも変わります。</li>
+  </ul>
+
+  <h3><span class="n">5</span>デッキと作戦カード</h3>
+  <ul>
+    <li>「デッキ」から、自分と相手のデッキ(保存デッキ、サンプル、ランダム、デッキコード)、作戦カード、地形を選べます。</li>
+    <li>「デッキ編集」を押すとデッキシミュで編集でき、左下の「戦術マップに戻る」で編集したデッキを持ち帰れます。</li>
+    <li>作戦カードは手札の上の行に出ます。タップで効果を確認し、使ったら「使用済み」にできます。</li>
+  </ul>
+
+  <h3><span class="n">6</span>上のボタン</h3>
+  <ul>
+    <li><b>ロック</b>: ロックの矢印の表示を切り替え。<b>ゲージ</b>: ユニットの下の表示(名前とゲージ/名前だけ/なし)を切り替え。<b>全て戻す</b>: ユニットを手札に戻し、耐久・コスト・TIMEを最初に戻します。</li>
+    <li>パソコンでは、ホイールで耐久などを増減、Escで選択を外す、Deleteで選んだユニットを手札に戻す、も使えます。</li>
+  </ul>
+
+  <p class="note">β版です。射程の距離、ロックの決め方、移動時間などは公式に公開されていないため、動画から推定した値です。置いた状態はこの端末のブラウザに保存されます。</p>
+  <button id="howtoClose2" class="primary" style="width:100%;margin-top:6px">はじめる</button>
 </div></div>
 
 <div id="rotateHint">戦場が縦長なので、スマホは縦向きで使ってください。</div>
 
-<script src="./battle_engine.js?v=20261130d"></script>
-<script src="./battle_common.js?v=20261130d"></script>
+<script src="./battle_engine.js?v=20261201a"></script>
+<script src="./battle_common.js?v=20261201a"></script>
 <script>
 'use strict';
 const P = E.P, L = P.FIELD_LEN;
@@ -347,9 +431,14 @@ function rebuild(side) {
 const canvas = document.getElementById('field');
 const ctx = canvas.getContext('2d');
 let view = { w: 300, h: 390, dpr: 1 };
+// PCの広い画面では3列の配置にする(幅1100px以上かつ高さ600px以上)
+const DESK_MQ = window.matchMedia('(min-width: 1100px) and (min-height: 600px)');
+const isDesk = () => DESK_MQ.matches;
+function applyLayout() { document.body.classList.toggle('desk', isDesk()); }
 function resize() {
+  applyLayout();
   const mid = document.getElementById('mid');
-  const maxW = Math.min(mid.clientWidth - 16, 544);
+  const maxW = Math.min(mid.clientWidth - 16, isDesk() ? 680 : 544);
   const maxH = mid.clientHeight - 4;
   const w = Math.max(200, Math.floor(Math.min(maxW, maxH / L)));
   view = { w, h: Math.floor(w * L), dpr: window.devicePixelRatio || 1 };
@@ -357,7 +446,7 @@ function resize() {
   canvas.width = Math.round(view.w * view.dpr); canvas.height = Math.round(view.h * view.dpr);
   draw();
 }
-window.addEventListener('resize', () => { resize(); if (M.sel) showInfo(); });
+window.addEventListener('resize', () => { resize(); showInfo(); });
 const X = (x) => x * view.w;
 const Y = (y) => y * view.w;
 const tokenR = () => Math.max(12, X(0.034));
@@ -834,6 +923,38 @@ function hpDragEnd(ev) {
   return true;
 }
 
+// PC: ホイールで拠点/戦艦の耐久、コスト、TIME を増減(上で増やす)。耐久は10、コストとTIMEは1ずつ
+canvas.addEventListener('wheel', (ev) => {
+  const st = hitStruct(ev.clientX, ev.clientY);
+  if (!st || hitToken(ev.clientX, ev.clientY)) return;
+  ev.preventDefault();
+  const step = st.step || 10;
+  const v = Math.max(0, Math.min(st.maxHp, structHp(st) + (ev.deltaY < 0 ? step : -step)));
+  if (v === (st.def != null ? st.def : st.maxHp)) delete M.hp[st.key]; else M.hp[st.key] = v;
+  updatePct(); save(); draw(); showInfo();
+}, { passive: false });
+// PC: カーソルの形でつかめる物を示す
+canvas.addEventListener('mousemove', (ev) => {
+  if (M.drag || M.hpDrag) return;
+  canvas.style.cursor = hitToken(ev.clientX, ev.clientY) ? 'grab' : hitStruct(ev.clientX, ev.clientY) ? 'ew-resize' : 'default';
+});
+// PC: Esc で選択を外す、Delete/Backspace で選んだユニットを手札に戻す
+document.addEventListener('keydown', (ev) => {
+  if (ev.target.closest && ev.target.closest('input, textarea, select')) return;
+  if (ev.key === 'Escape' && document.getElementById('howto').style.display === 'flex') { closeHowto(); return; }
+  if (ev.key === 'Escape') { M.sel = null; M.selTac = null; closeStructMenu(); refreshTrays(); draw(); showInfo(); }
+  if ((ev.key === 'Delete' || ev.key === 'Backspace') && M.sel) {
+    const { side, slot } = M.sel;
+    const u = unitOf(side, slot);
+    if (u && tokenOf(side, slot)) {
+      ev.preventDefault();
+      M.tokens = M.tokens.filter((t) => !(t.side === side && t.slot === slot));
+      adjustCost(side, u.cost);
+      M.sel = null; save(); refreshTrays(); draw(); showInfo();
+    }
+  }
+});
+
 canvas.addEventListener('pointerdown', (ev) => {
   if (M.drag || M.hpDrag) return;
   const t = hitToken(ev.clientX, ev.clientY);
@@ -862,7 +983,17 @@ function placeInfo(el, onRight) {
   el.style.left = Math.round(onRight ? r.right - w : r.left) + 'px';
 }
 
-function hideInfo() { document.getElementById('info').style.display = 'none'; }
+function hideInfo() {
+  const el = document.getElementById('info');
+  if (isDesk()) {
+    // PCでは右の欄を常に出しておき、選んでいないときは案内を出す
+    el.className = '';
+    el.innerHTML = '<div class="empty">ユニット、手札のカード、作戦カードを<br>クリックすると、ここに詳細が出ます。<br><br>ドラッグで配置・移動、戦場の外へ出すと手札に戻ります。<br>拠点・戦艦・コスト・TIME はドラッグかホイールで増減、<br>ダブルクリックで元に戻します。<br>Esc: 選択を外す / Delete: 選んだユニットを手札に戻す</div>';
+    el.style.display = 'block';
+    return;
+  }
+  el.style.display = 'none';
+}
 
 // ================= 作戦カード =================
 
@@ -1190,10 +1321,26 @@ function initDeckSheet() {
   };
   document.getElementById('deckBtn').onclick = () => { document.getElementById('deckSheet').style.display = 'flex'; };
   document.getElementById('deckClose').onclick = () => { document.getElementById('deckSheet').style.display = 'none'; resize(); };
-  document.getElementById('deckSheet').addEventListener('click', (ev) => { if (ev.target.id === 'deckSheet') document.getElementById('deckSheet').style.display = 'none'; });
+  document.getElementById('deckSheet').addEventListener('click', (ev) => { if (ev.target.id === 'deckSheet' && !isDesk()) document.getElementById('deckSheet').style.display = 'none'; });
 }
 
 // ================= 起動 =================
+
+// 使い方: 初めて開いた人には自動で出す。タイトルの「?」とデッキ設定の「使い方を見る」からも開ける
+const HOWTO_SEEN = 'abds_tacmap_howto_seen';
+function openHowto() { document.getElementById('howto').style.display = 'flex'; document.querySelector('#howto .inner').scrollTop = 0; }
+function closeHowto() {
+  document.getElementById('howto').style.display = 'none';
+  try { localStorage.setItem(HOWTO_SEEN, '1'); } catch { /* 保存できなくても閉じる */ }
+}
+function initHowto() {
+  for (const id of ['howtoBtn', 'howtoBtn2']) document.getElementById(id).onclick = openHowto;
+  for (const id of ['howtoClose', 'howtoClose2']) document.getElementById(id).onclick = closeHowto;
+  document.getElementById('howto').addEventListener('click', (ev) => { if (ev.target.id === 'howto') closeHowto(); });
+  let seen = null;
+  try { seen = localStorage.getItem(HOWTO_SEEN); } catch { /* 無視 */ }
+  if (!seen) openHowto();
+}
 
 function setToggle(id, on) { document.getElementById(id).classList.toggle('on', on); }
 
@@ -1228,9 +1375,11 @@ function setToggle(id, on) { document.getElementById(id).classList.toggle('on', 
 
   document.getElementById('loading').style.display = 'none';
   document.getElementById('app').style.display = 'flex';
+  applyLayout();
   buildTrays();
   initDeckSheet();
   renderTacChips();
+  initHowto();
   const LABEL_TXT = { full: 'ゲージ', name: '名前', none: '表示' };
   const setLabelBtn = () => { const b = document.getElementById('nameBtn'); b.textContent = LABEL_TXT[M.label]; b.classList.toggle('on', M.label !== 'none'); };
   setLabelBtn();
@@ -1242,6 +1391,7 @@ function setToggle(id, on) { document.getElementById(id).classList.toggle('on', 
   document.getElementById('clearBtn').onclick = () => { M.tokens = []; M.sel = null; M.hp = {}; save(); refreshTrays(); updatePct(); draw(); showInfo(); };
   updatePct();
   resize();
+  showInfo(); // PCでは右の欄に案内を出す
 })();
 </script>
 </body>
