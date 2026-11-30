@@ -2640,6 +2640,20 @@ function getLvBonus(series, msOrPl, stat, lv) {
 }
 // 共通ステータス計算（mobile/desktop共通ロジック）
 // 公式: ROUNDDOWN((MS表記値*地形適正 + MS_Lvボーナス + PL表記値 + PL_Lvボーナス) × 1.1^小 × 1.2^中, 0)
+// ステータスバーの目盛り。普段は1400で満タン、デッキに1400を超えるユニット(サイコ・ガンダム等)がいるときはその値に広げる。
+// 1400固定だと MS+PL だけでバーが埋まり、リンク補正(ピンク)や地形補正のバーが描けなかった
+function statBarMax() {
+  let max = 1400;
+  for (let u = 0; u < 5; u++) {
+    const ms = AppState.deckOcr[u], pl = AppState.deckOcr[u + 5];
+    if (!ms && !pl) continue;
+    for (const r of calcUnitStats(ms, pl, UIRenderer._getTerrainMultiplier(ms))) {
+      max = Math.max(max, r.total, r.base + r.linkBuff + Math.max(0, r.terrainBuff));
+    }
+  }
+  return max;
+}
+
 function calcUnitStats(msOcr, plOcr, terrainMult) {
   const si = (v) => parseInt(v) || 0;
   const getStats = (ocr) => ({ mobility: si(ocr?.stats?.mobility), ranged: si(ocr?.stats?.ranged_attack), melee: si(ocr?.stats?.melee_attack), hp: si(ocr?.stats?.hp) });
@@ -4017,7 +4031,7 @@ const UIRenderer = {
     const msOcr = AppState.deckOcr[u];
     const plOcr = AppState.deckOcr[u + 5];
     const rows = calcUnitStats(msOcr, plOcr, this._getTerrainMultiplier(msOcr));
-    const barMax = 1400;
+    const barMax = statBarMax();
     const totals = {};
     rows.forEach(r => {
       totals[r.key] = r.total;
@@ -4343,7 +4357,7 @@ const UIRenderer = {
     let html = '<div class="stat-grid">';
     // Stat rows
     result.forEach(r => {
-      const barMax = 1400;
+      const barMax = statBarMax();
       const basePct = Math.min((r.base / barMax) * 100, 100);
       const linkBuffPct = Math.min((r.linkBuff / barMax) * 100, 100 - basePct);
       let terrainBarHtml = '';
@@ -6204,7 +6218,9 @@ function openScreenshotMode() {
   });
 
   // ステータス4行 (バー表示)
-  const ssBarMax = 1400;
+  // 比べている全ユニットの最大に合わせる(1400を超えるユニットがいてもリンク補正のバーが見えるように)
+  const ssBarMax = Math.max(1400, ...units.flatMap((u) => (u.stats || []).filter(Boolean)
+    .map((st) => Math.max(st.total || 0, (st.base || 0) + (st.linkBuff || 0) + Math.max(0, st.terrainBuff || 0)))));
   const statLabels = [{key:'mobility',l:'機'},{key:'ranged',l:'遠'},{key:'melee',l:'近'},{key:'hp',l:'HP'}];
   statLabels.forEach((sl, i) => {
     const cls = i === 0 ? ' ss-section-start' : '';

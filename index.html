@@ -3502,13 +3502,11 @@ const ImageCache = {
   },
 
   // --- Resolve: 公式URLを返す（SWがキャッシュ済みならオフラインでも表示可） ---
+  // 画像は GitHub Pages(./images/cards/)から配信しているので、キャッシュ未作成でも直接URLを返す
+  // (mobile.html は2026-05に同じ修正済み。index.html だけキャッシュ済みのカードしか表示されていなかった)
   resolve(cardNumber, side = 'front') {
     if (!cardNumber || this._disabled) return null;
-    const key = side === 'back' ? `${cardNumber}_b` : cardNumber;
-    if (this._cachedKeys.has(key)) {
-      return this._imgUrl(cardNumber, side);
-    }
-    return null;
+    return this._imgUrl(cardNumber, side);
   },
 
   // --- resolveTacticsUrl: 作戦カード画像は ./images/tactics/ から直接配信 ---
@@ -3947,7 +3945,7 @@ const UIRenderer = {
   _renderUnitStats(u, msOcr, plOcr) {
     const container = document.getElementById(`unit-stats-${u}`);
     const result = calcUnitStats(msOcr, plOcr, this._getTerrainMultiplier(msOcr));
-    const barMax = 1400;
+    const barMax = statBarMax();
     const isEmpty = !msOcr && !plOcr;
     const totals = {};
     let html = '<div class="stat-grid">';
@@ -6216,6 +6214,20 @@ function getLvBonus(series, msOrPl, stat, lv) {
 }
 // 共通ステータス計算（mobile/desktop共通ロジック）
 // 公式: ROUNDDOWN((MS表記値*地形適正 + MS_Lvボーナス + PL表記値 + PL_Lvボーナス) × 1.1^小 × 1.2^中, 0)
+// ステータスバーの目盛り。普段は1400で満タン、デッキに1400を超えるユニット(サイコ・ガンダム等)がいるときはその値に広げる。
+// 1400固定だと MS+PL だけでバーが埋まり、リンク補正(ピンク)や地形補正のバーが描けなかった
+function statBarMax() {
+  let max = 1400;
+  for (let u = 0; u < 5; u++) {
+    const ms = AppState.deckOcr[u], pl = AppState.deckOcr[u + 5];
+    if (!ms && !pl) continue;
+    for (const r of calcUnitStats(ms, pl, UIRenderer._getTerrainMultiplier(ms))) {
+      max = Math.max(max, r.total, r.base + r.linkBuff + Math.max(0, r.terrainBuff));
+    }
+  }
+  return max;
+}
+
 function calcUnitStats(msOcr, plOcr, terrainMult) {
   const si = (v) => parseInt(v) || 0;
   const getStats = (ocr) => ({ mobility: si(ocr?.stats?.mobility), ranged: si(ocr?.stats?.ranged_attack), melee: si(ocr?.stats?.melee_attack), hp: si(ocr?.stats?.hp) });
