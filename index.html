@@ -3511,12 +3511,12 @@ const ImageCache = {
     return null;
   },
 
-  // --- resolveTacticsUrl: 作戦カード画像もキャッシュ済みのみ表示 ---
+  // --- resolveTacticsUrl: 作戦カード画像は ./images/tactics/ から直接配信 ---
+  // (公式サイトのhotlink protection対策。カード画像と同じくsame-originで表示)
   resolveTacticsUrl(url) {
     if (!url || this._disabled) return null;
-    const m = url.match(/\/([A-Za-z0-9_\-]+)\.(jpg|png)$/);
-    if (m && this._cachedKeys.has(m[1])) return url;
-    return null;
+    // 旧データ(公式URL)がキャッシュに残っていてもローカル画像に読み替える
+    return url.replace(/^https?:\/\/www\.gundam-ab\.com\/images\/guide\/tactics_card\/(?:popup\/)?(?:main|sub)\//, './images/tactics/');
   },
 
   // --- toDataUrl: CORSプロキシ経由でdata URL変換（REC用） ---
