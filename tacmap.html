@@ -105,6 +105,13 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
 #info .ranges .rl { color: var(--muted); margin-right: 1px; }
 #info .ranges span:not(.rl) { border: 1px solid; border-radius: 3px; padding: 0 3px; font-weight: 700; }
 #info .ranges b { margin-left: 2px; color: #fff; }
+#info .dmg { margin-top: 4px; font-size: 10px; line-height: 1.35; }
+#info .dmg > div { display: grid; grid-template-columns: 1.1fr 1.4fr 0.8fr; gap: 4px; align-items: baseline; }
+#info .dmg .dh { color: var(--muted); font-size: 9px; }
+#info .dmg b { color: #fff; font-size: 11px; }
+#info .dmg i { font-style: normal; margin-left: 4px; font-size: 9px; }
+#info .dmg i.up { color: #ffd54a; } #info .dmg i.dn { color: #9fb0c4; }
+#info .dmg .dn2 { display: block; color: var(--muted); font-size: 9px; }
 #info .cardwrap { position: relative; margin-top: 6px; }
 #info .tacimg { display: block; width: 100%; border-radius: 6px; margin-top: 6px; background: #000; }
 #info .cardimg { display: block; width: 100%; aspect-ratio: 600 / 875; object-fit: contain; border-radius: 6px; background: #000; }
@@ -265,6 +272,7 @@ body.desk canvas#field { cursor: default; }
   <ul>
     <li>拠点と戦艦、戦艦の横のコスト(右)と残り時間 TIME(左)は、<b>左右にドラッグ</b>で増減します。<b>ダブルタップ</b>で元の値に戻ります。</li>
     <li>拠点と戦艦を<b>少し長押し</b>すると「破壊する」「満タンに戻す」を選べます。拠点が壊れると、ロックの向きも変わります。</li>
+    <li>ロックの矢印の途中の数字は、狙っている相手への1発のダメージ(推定)です。黄色は相性有利、灰色は不利。詳細の上部にも武器ごと・戦術技の対ユニット/対拠点ダメージ、ロックの欄に撃破まで何発かが出ます。</li>
   </ul>
 
   <h3><span class="n">5</span>デッキと作戦カード</h3>
@@ -600,6 +608,22 @@ function drawSelRanges(t) {
   ctx.restore();
 }
 
+// ================= ダメージの推定(バトルシミュと同じ式) =================
+// 通常攻撃1発 = 攻撃力 x DAMAGE_PER_ATK。ユニットにはタイプ相性(有利x1.5/不利x0.75)、
+// 拠点/戦艦には x STRUCT_DAMAGE(制圧はさらに x1.5、防衛ユニットが守っていれば x0.3)。戦術技は 威力 x SP_DAMAGE_PER_POWER。
+// クリティカル、バフ/デバフ、PLスキルは含めない
+const TYPE_ADV_OF = { '殲滅': '防衛', '防衛': '制圧' };
+function typeMult(attType, tgtType) {
+  if (TYPE_ADV_OF[attType] === tgtType) return P.TYPE_ADV;
+  if (TYPE_ADV_OF[tgtType] === attType) return P.TYPE_DISADV;
+  return 1;
+}
+const structMult = (attType, defended) => P.STRUCT_DAMAGE * (attType === '制圧' ? P.SUPPRESS_STRUCT : 1) * (defended ? P.DEFENDED_STRUCT : 1);
+const weaponRaw = (u, w) => u.stats[w.kind] * P.DAMAGE_PER_ATK;
+// 交戦で主に使う武器(攻撃力の高い方)。バトルシミュの engageReach と同じ選び方
+const mainAttack = (u) => u.weapons.reduce((a, w) => (u.stats[w.kind] > u.stats[a.kind] ? w : a), u.weapons[0]);
+const rd = (v) => Math.max(1, Math.round(v));
+
 // ロック: バトルシミュのCPUと同じ標的選び(E.chooseTarget)で、置いてある位置から誰が誰を狙うかを決める。
 //   殲滅 = ロックオン距離内の敵ユニット(同じレーン優先)、いなければレーンの拠点(壊れていれば戦艦)
 //   制圧 = レーンの拠点(壊れていれば戦艦)
@@ -623,7 +647,13 @@ function computeLocks(placed) {
     const tg = E.chooseTarget(st, u);
     if (!tg) { out.push({ from: u.tok, def: u.def, target: null }); continue; }
     const d = Math.hypot(tg.x - u.x, tg.y - u.y) - (tg.radius || 0);
-    out.push({ from: u.tok, def: u.def, target: tg.isStruct ? tg : tg.tok, struct: !!tg.isStruct, label: tg.isStruct ? (tg.side === 0 ? '自分の' : '相手の') + tg.label : tg.def.msName, inRange: d <= maxReach(u.def), dist: d });
+    // ロック先への1発と、撃破まで何発か(相手の今の耐久/HPで)
+    const w = mainAttack(u.def);
+    const defended = tg.isStruct && E.isDefended(st, tg);
+    const per = rd(weaponRaw(u.def, w) * (tg.isStruct ? structMult(u.def.ptype, defended) : typeMult(u.def.ptype, tg.def.ptype)));
+    const hp = tg.isStruct ? tg.hp : tg.def.stats.hp;
+    out.push({ from: u.tok, def: u.def, target: tg.isStruct ? tg : tg.tok, struct: !!tg.isStruct, label: tg.isStruct ? (tg.side === 0 ? '自分の' : '相手の') + tg.label : tg.def.msName, inRange: d <= maxReach(u.def), dist: d,
+      per, hp, hits: hp > 0 ? Math.ceil(hp / per) : 0, weapon: w, defended, adv: tg.isStruct ? 1 : typeMult(u.def.ptype, tg.def.ptype) });
   }
   return out;
 }
@@ -662,6 +692,15 @@ function drawLock(lk) {
   ctx.lineTo(ex - ux * ah - uy * ah * 0.55, ey - uy * ah + ux * ah * 0.55);
   ctx.lineTo(ex - ux * ah + uy * ah * 0.55, ey - uy * ah - ux * ah * 0.55);
   ctx.closePath(); ctx.fill();
+  // 矢印の途中に1発のダメージ
+  if (lk.per && (!M.sel || rel)) {
+    const mx = (sx + ex) / 2, my = (sy + ey) / 2;
+    ctx.globalAlpha = 1;
+    ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.85)';
+    const txt = '-' + lk.per;
+    ctx.strokeText(txt, mx, my); ctx.fillStyle = lk.adv > 1 ? '#ffd54a' : lk.adv < 1 ? '#9fb0c4' : '#ffffff'; ctx.fillText(txt, mx, my);
+  }
   ctx.restore();
 }
 
@@ -1123,8 +1162,10 @@ function showInfo() {
     const mine = M.locks.find((lk) => lk.from.side === side && lk.from.slot === slot);
     const by = M.locks.filter((lk) => !lk.struct && lk.target && lk.target.side === side && lk.target.slot === slot);
     const lockTxt = !mine ? '-' : !mine.target ? '待機(守る拠点に近づいた敵がいない)'
-      : `${esc(mine.label)}(${mine.inRange ? '射程内' : '射程外、近づいて攻撃'} / 射程${Math.max(0, rangeOf(mine.dist)).toFixed(1)}相当)`;
-    parts.push(sec('ロック', lockTxt + (by.length ? `<br><span class="muted">ロックされている: ${by.map((lk) => esc(lk.def.msName) + (lk.inRange ? '(射程内)' : '')).join('、')}</span>` : '')));
+      : `${esc(mine.label)}(${mine.inRange ? '射程内' : '射程外、近づいて攻撃'} / 射程${Math.max(0, rangeOf(mine.dist)).toFixed(1)}相当)`
+        + `<br>1発 <b>${mine.per}</b>${mine.adv > 1 ? '(有利)' : mine.adv < 1 ? '(不利)' : ''}${mine.defended ? '(防衛中で軽減)' : ''}`
+        + ` / ${mine.struct ? '残り耐久' : 'HP'} ${mine.hp} → 撃破まで約${mine.hits}発(約${Math.round(mine.hits * P.ATTACK_INTERVAL)}秒)`;
+    parts.push(sec('ロック', lockTxt + (by.length ? `<br><span class="muted">ロックされている: ${by.map((lk) => esc(lk.def.msName) + `(1発${lk.per}${lk.inRange ? '、射程内' : ''})`).join('、')}</span>` : '')));
     // 置いてある敵との距離(射程値に直したもの)
     const foes = M.tokens.filter((o) => o.side !== side).map((o) => {
       const ou = unitOf(o.side, o.slot);
@@ -1143,6 +1184,25 @@ function showInfo() {
 }
 
 // 各種射程(詳細の上部): メイン/サブ武装、戦術技(EB/SQUAD SP/ユニテッドSP)、MSアビリティ。色は戦場の円と同じ
+// 推定ダメージ(詳細の上部): 武器ごと・戦術技の1発を、対ユニット(相性なし/有利/不利)と対拠点で
+function damageHtml(u) {
+  const rows = [];
+  const tm = (attType) => ({ adv: P.TYPE_ADV, dis: P.TYPE_DISADV });
+  const sm = structMult(u.ptype, false);
+  for (const w of u.weapons) {
+    const raw = weaponRaw(u, w);
+    rows.push([`${w.slot === 'sub' ? 'サブ' : 'メイン'}(${w.kind === 'ranged' ? '遠' : '近'})`, `rgb(${WEAPON_COL[w.slot] || WEAPON_COL.main})`, raw]);
+  }
+  if (u.sp) rows.push(['戦術技', MODE_COL.SP, u.sp.power * P.SP_DAMAGE_PER_POWER]);
+  if (u.sp && u.sp.eb) rows.push(['EB', MODE_COL.EB, u.sp.eb.power * P.SP_DAMAGE_PER_POWER]);
+  const adv = TYPE_ADV_OF[u.ptype], weak = Object.keys(TYPE_ADV_OF).find((k) => TYPE_ADV_OF[k] === u.ptype);
+  const t = tm(u.ptype);
+  return '<div class="dmg"><div class="dh"><span>1発のダメージ(推定)</span><span>対ユニット</span><span>対拠点</span></div>'
+    + rows.map(([l, c, raw]) => `<div><span style="color:${c}">${l}</span><span><b>${rd(raw)}</b>`
+      + `${adv ? `<i class="up">${rd(raw * t.adv)}</i>` : ''}${weak ? `<i class="dn">${rd(raw * t.dis)}</i>` : ''}</span><span><b>${rd(raw * sm)}</b></span></div>`).join('')
+    + `<div class="dn2">${adv ? `<i class="up">黄</i>=対${adv}(有利) ` : ''}${weak ? `<i class="dn">灰</i>=対${weak}(不利) ` : ''}${u.ptype === '制圧' ? '制圧は拠点に有利 ' : ''}拠点は防衛ユニットが守っていると約3割</div></div>`;
+}
+
 function rangesHtml(u) {
   const items = [];
   for (const w of u.weapons) items.push([w.slot === 'sub' ? 'サブ' : 'メイン', w.range, `rgb(${WEAPON_COL[w.slot] || WEAPON_COL.main})`]);
@@ -1170,7 +1230,7 @@ function statsHtml(vals, max, cls) {
 // 詳細の上部: ユニットの合計ステータス(スクロールしても上に残す)と、大きいカード+右下の小さいカード
 // (小さい方をタップでユニット詳細/パイロット詳細を切り替え)。閉じるのは戦場の何もない所をタップ、外すのは戦場の外へドラッグ
 function infoTopHtml(u, bigNo, smallNo, smallLabel) {
-  return `<div class="infotop">${statsHtml(u.stats, GAUGE_MAX, 'total')}${rangesHtml(u)}</div>` + `
+  return `<div class="infotop">${statsHtml(u.stats, GAUGE_MAX, 'total')}${rangesHtml(u)}${damageHtml(u)}</div>` + `
     <div class="cardwrap"><img class="cardimg" id="infoCard" src="${IMG(bigNo)}" alt="">
       <img class="cardsub" id="infoCardSub" src="${IMG(smallNo)}" alt="" title="タップで${smallLabel === 'PL' ? 'パイロット' : 'ユニット'}詳細へ">
       <span class="cardsub-label">${smallLabel === 'PL' ? 'PL詳細' : 'ユニット詳細'}</span></div>`;
