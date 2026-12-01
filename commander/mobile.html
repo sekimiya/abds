@@ -4327,8 +4327,9 @@ const UIRenderer = {
       document.getElementById(`ov-${type}-name-${u}`).textContent = '';
       el.querySelector('.ov-badge').textContent = '';
       el.querySelector('.ov-badge').className = 'ov-badge';
-      let oldTags = el.querySelector('.ov-link-tags');
-      if (oldTags) oldTags.remove();
+      // 空きスロットにはAC帯(番号・特徴・色一致)と色一致の光を残さない
+      el.querySelectorAll('.ov-link-tags, .ac-overlay').forEach(e => e.remove());
+      el.style.removeProperty('--ac-glow');
       return;
     }
 
