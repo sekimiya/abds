@@ -1517,6 +1517,7 @@ body.picking-split .trade-sec.picking .trade-grid{
 .ac-stat-bar i{display:block;height:100%}
 .ac-stat[data-stat="atk"] .ac-stat-bar i{background:#ef5350}.ac-stat[data-stat="hp"] .ac-stat-bar i{background:#66bb6a}
 .ac-stat.best{outline:1px solid #68efbd}
+body.hide-set-stat-bars .unit-stats{display:none}
 .ac-abil{margin:4px 0;border:1px solid #2a2a2a;border-radius:6px;background:#111;overflow:hidden}
 .ac-abil-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;padding:4px 6px;border-bottom:1px solid #1c1c1c;font-size:0.74rem;cursor:help}
 .ac-abil-row:last-child{border-bottom:none}
@@ -1683,7 +1684,7 @@ body.picking-split .trade-sec.picking .trade-grid{
       <div class="header-menu-divider"></div>
       <div class="header-menu-label">セット合計バー</div>
       <div class="badge-switches">
-        <button class="badge-sw" id="setStatBarsBtn" onclick="toggleSetStatBars()" style="flex:1;color:#4caf50;border-color:#4caf50">最大ユニットを緑枠で強調</button>
+        <button class="badge-sw" id="setStatBarsBtn" onclick="toggleSetStatBars()" style="flex:1">ステータスバー表示</button>
       </div>
       <div class="header-menu-divider"></div>
       <div class="cache-menu-section">
@@ -3936,7 +3937,7 @@ const UIRenderer = {
     return totals;
   },
 
-  // 各パラメータの最大値を持つユニットのバーを緑枠で強調(同値は全て強調、デフォルトOFF)
+  // 各パラメータの最大値を持つユニットのバーを枠で強調(同値は全て強調。スマホ版と同じく常時)
   _highlightBestStatBars(unitTotals) {
     ['atk', 'hp'].forEach(k => {
       let max = 0;
@@ -3944,7 +3945,7 @@ const UIRenderer = {
       for (let u = 0; u < 5; u++) {
         const bar = document.querySelector(`#unit-stats-${u} .ac-stat[data-stat="${k}"]`);
         if (!bar) continue;
-        const isBest = _setStatBarsOn && max > 0 && !!unitTotals[u] && unitTotals[u][k] === max;
+        const isBest = max > 0 && !!unitTotals[u] && unitTotals[u][k] === max;
         bar.classList.toggle('best', isBest);
       }
     });
@@ -6524,12 +6525,13 @@ function toggleBadgeSw(btn) {
   _applyBadgeVisibility(key, on);
 }
 
-// ===== セット合計バー: 各パラメータ最大ユニットの緑枠強調 (デフォルトOFF) =====
-let _setStatBarsOn = localStorage.getItem('acds_setStatBars') === '1';
+// ===== セット合計バー: 各ユニットのATK/HPバーの表示切替 =====
+// スマホ版と同じ意味・同じキー(acds_setStatBars)。既定は表示('0'のときだけ隠す)
+let _setStatBarsOn = localStorage.getItem('acds_setStatBars') !== '0';
 function applySetStatBars() {
+  document.body.classList.toggle('hide-set-stat-bars', !_setStatBarsOn);
   const btn = document.getElementById('setStatBarsBtn');
   if (btn) btn.classList.toggle('active', _setStatBarsOn);
-  UIRenderer.renderAll();
 }
 function toggleSetStatBars() {
   _setStatBarsOn = !_setStatBarsOn;
@@ -6940,7 +6942,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   SidebarHalf.restore();
   UndoManager.snapshot();
   _initBadges();
-  document.getElementById('setStatBarsBtn')?.classList.toggle('active', _setStatBarsOn);
+  applySetStatBars();
 
   // ImageCache.init() と CardService.fetchIndex() を並列実行
   let imageCacheInitDone = false;
