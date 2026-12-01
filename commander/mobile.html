@@ -2019,6 +2019,7 @@ body.picking-split .trade-sec.picking .trade-grid{
     <button class="menu-btn" id="lightModeBtn" onclick="toggleLightMode();toggleMenu()" style="width:100%;margin-bottom:6px">☀ ライトモードに切替</button>
     <button class="menu-btn" onclick="clearDataCacheAndReload()" style="width:100%;color:#ff9800;border-color:#ff9800;margin-bottom:6px">データ更新</button>
     <a href="./ranking.html" class="menu-btn" style="text-decoration:none;display:block;text-align:center;border-color:#68efbd;color:#68efbd;margin-bottom:6px" onclick="toggleMenu()">&#9776; カードランキング</a>
+    <button class="menu-btn" onclick="openAcTacMap()" style="width:100%;margin-bottom:6px;color:#68efbd;border-color:#68efbd">&#10132; 戦術マップ(β)</button>
     <a href="../" class="menu-btn" style="text-decoration:none;display:block;text-align:center;border-color:#68efbd;color:#68efbd;margin-bottom:6px" onclick="toggleMenu()">&#10132; AB版に戻る</a>
     <a href="./index.html" class="menu-btn" style="text-decoration:none;display:block;text-align:center;border-color:#68efbd;color:#68efbd" onclick="localStorage.setItem('acds_viewMode','desktop');this.href='./index.html'+location.hash">デスクトップ版</a>
   </div>
@@ -6450,6 +6451,34 @@ const TradeMaker = {
     return lines;
   }
 };
+</script>
+<script>
+// ================================================================
+// AC戦術マップ(β, tacmap.html)への入口: ヘッダー右上(メニューの左)の円形ボタン「戦術マップへ」。
+// 今のデッキ(コマンダー込み)を自分のデッキとして開く。受け渡しはタブ内だけの sessionStorage(acds_tacmap_result)
+// ================================================================
+(function () {
+  function currentCode() {
+    try { if (window.DeckManager && DeckManager.generateCode && (AppState.deck.some(function (n) { return n; }) || AppState.cmdCard)) return DeckManager.generateCode(); } catch (e) {}
+    return (location.hash || '').slice(1).split('&')[0];
+  }
+  window.openAcTacMap = function () {
+    try { sessionStorage.setItem('acds_tacmap_result', JSON.stringify({ side: 0, code: currentCode() })); } catch (e) {}
+    location.href = './tacmap.html';
+  };
+  var menuBtn = document.getElementById('hamburgerBtn') || document.querySelector('.header-menu-wrap');
+  if (menuBtn && menuBtn.parentNode) {
+    var c = document.createElement('button');
+    c.type = 'button';
+    c.title = 'AC戦術マップ(β)を開く';
+    c.innerHTML = '<span style="display:block;font-size:8px;line-height:1.05;font-weight:800">戦術<br>マップへ</span>';
+    c.style.cssText = 'flex-shrink:0;width:34px;height:34px;border-radius:50%;border:2px solid #68efbd;background:#10241c;color:#68efbd;'
+      + 'padding:0;margin:0 4px 0 auto;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 0 8px rgba(104,239,189,.35)';
+    c.onclick = window.openAcTacMap;
+    if (menuBtn.classList.contains('header-menu-wrap')) menuBtn.style.marginLeft = '0';
+    menuBtn.parentNode.insertBefore(c, menuBtn);
+  }
+})();
 </script>
 </body>
 </html>

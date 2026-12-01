@@ -1051,6 +1051,20 @@ document.getElementById('howtoClose').onclick = () => { document.getElementById(
   } catch (e) { document.getElementById('loading').textContent = 'カードデータを読み込めませんでした'; return; }
   load();
   if (M.decks.every(Boolean)) rebuildAll(); else defaultDecks();
+  // ACデッキシミュの「戦術マップへ」から来たとき: そのデッキを自分のデッキにする
+  try {
+    const h = JSON.parse(sessionStorage.getItem('acds_tacmap_result') || 'null');
+    sessionStorage.removeItem('acds_tacmap_result');
+    const d = h && T.parseDeckCode(h.code);
+    if (d && (d.cards.some(Boolean) || d.cmd)) {
+      const prev = M.decks[0];
+      if (!prev || prev.cards.join(',') !== d.cards.join(',') || prev.cmd !== d.cmd) M.tokens = M.tokens.filter((t) => t.side !== 0);
+      setDeck(0, { src: 'code', code: h.code, cards: d.cards, cmd: d.cmd });
+      save();
+    }
+  } catch (e) { /* なし */ }
+  // デッキシミュへ戻るボタン: PCはPC版、スマホはスマホ版
+  if (!/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) document.getElementById('backBtn').href = './index.html';
   document.getElementById('loading').style.display = 'none';
   document.getElementById('app').style.display = 'flex';
   document.getElementById('lockBtn').classList.toggle('on', M.showLock);
