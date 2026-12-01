@@ -351,7 +351,7 @@ body.desk canvas#field { cursor: default; }
   <ul>
     <li>拠点と戦艦、戦艦の横のコスト(右)と残り時間 TIME(左)は、<b>左右にドラッグ</b>で増減します。<b>ダブルタップ</b>で元の値に戻ります。</li>
     <li>防衛のユニットからは、守っている拠点(所属コートの拠点。壊れていれば戦艦)へ<b>緑の点線の矢印</b>と守る範囲の円が出ます。円に敵が入るとその敵にロックし直します。守る拠点は詳細の「所属コート」で切り替わります。</li>
-    <li>スマホは戦場を<b>2本指で広げると拡大</b>できます(最大3倍)。拡大中は何もない所を1本指でドラッグすると表示が動きます。右上の「全体」で戻ります。</li>
+    <li>スマホは戦場を<b>2本指で広げると拡大</b>できます(最大3倍)。PCは<b>マウスホイール</b>(拠点・戦艦の上では耐久の増減)か<b>トラックパッドのピンチ</b>で、カーソルの位置を中心に拡大・縮小します。拡大中は何もない所をドラッグすると表示が動きます。右上の「全体」で戻ります。</li>
     <li>手札と戦場の間の<b>SPゲージ</b>(SQ/EBはデッキでSQリンク/EBリンクが成立しているときだけ)は、拠点と同じく<b>左右にドラッグ</b>で増減、ダブルタップで0、PCはホイールでも増減します。発動メニューでは、ゲージが足りない戦術技に「不足」と出ます。</li>
     <li>ロックのダメージは距離で武器が変わります。メインの射程内ならメイン、メインが届かずサブだけ届くならサブで計算します(詳細とダメ計にどちらの武器か出ます)。</li>
     <li>ユニットの長押しメニューの<b>表示を一時的に隠す</b>で、射程・ロック・ダメージ・名前を消してアイコンだけにできます。左上の「表示を戻す」で戻ります。</li>
@@ -1677,10 +1677,22 @@ function hpDragEnd(ev) {
   return true;
 }
 
+// PC: 拡大縮小。ホイール(拠点/戦艦の上以外)とトラックパッドのピンチ(ctrl+ホイールとして届く)で、カーソルの位置を中心に拡大する
+const wheelFactor = (ev) => { const k = ev.deltaMode === 1 ? 40 : ev.deltaMode === 2 ? 400 : 1; return Math.exp(-ev.deltaY * k * (ev.ctrlKey ? 0.01 : 0.0015)); };
+function zoomAtClient(f, cx, cy) {
+  if (f < 1 && view.z <= 1.001) return;
+  const r = canvas.getBoundingClientRect();
+  setZoom(view.z * f, cx - r.left, cy - r.top);
+}
+// Safari のトラックパッドのピンチは gesture イベントで届く
+let gestureScale = 1;
+canvas.addEventListener('gesturestart', (e) => { e.preventDefault(); gestureScale = 1; });
+canvas.addEventListener('gesturechange', (e) => { e.preventDefault(); zoomAtClient(e.scale / gestureScale, e.clientX, e.clientY); gestureScale = e.scale; });
+canvas.addEventListener('gestureend', (e) => e.preventDefault());
 // PC: ホイールで拠点/戦艦の耐久、コスト、TIME を増減(上で増やす)。耐久は10、コストとTIMEは1ずつ
 canvas.addEventListener('wheel', (ev) => {
   const st = hitStruct(ev.clientX, ev.clientY);
-  if (!st || hitToken(ev.clientX, ev.clientY)) return;
+  if (ev.ctrlKey || !st || hitToken(ev.clientX, ev.clientY)) { ev.preventDefault(); zoomAtClient(wheelFactor(ev), ev.clientX, ev.clientY); return; }
   ev.preventDefault();
   const step = st.step || 10;
   const v = Math.max(0, Math.min(st.maxHp, structHp(st) + (ev.deltaY < 0 ? step : -step)));
