@@ -3949,8 +3949,8 @@ const DeckManager = {
     if (saved) {
       try {
         const data = JSON.parse(saved);
-        if (data.cards && data.cards.some(n => n)) {
-          const numbers = [...data.cards];
+        if ((data.cards && data.cards.some(n => n)) || data.cmdCard) {
+          const numbers = [...(data.cards || [])];
           while (numbers.length < 10) numbers.push('');
           if (data.tacticsMain || data.tacticsSub) { numbers[10] = data.tacticsMain || ''; numbers[11] = data.tacticsSub || ''; }
           if (data.cmdCard) { numbers[10] = numbers[10] || ''; numbers[11] = numbers[11] || ''; numbers[12] = data.cmdCard; }
@@ -3961,11 +3961,14 @@ const DeckManager = {
         TacticsPicker.renderButtons();
       } catch {}
     }
-    // デフォルトデッキ（初回アクセス時）
+    // デフォルトデッキ（初回アクセス時）: オープンβの青で揃えた構成
+    // (コマンダー νガンダム + 青のMS5枚 + 青のPL5枚。10,11は旧作戦カード枠で空)
     await this._applyNumbers([
-      'VE01-023','VE01-020','VE01-017','VE01-008','VE01-009',
-      'VE01-057','VE01-054','VE01-051','VE01-043','VE01-044'
+      'TEST-014','TEST-015','TEST-016','TEST-017','TEST-018',
+      'TEST-029','TEST-030','TEST-031','TEST-032','TEST-033',
+      '', '', 'TEST-003'
     ]);
+    CmdPicker.renderButton(); CmdPicker.updateColorBuff();
   },
   showLoadModal() {
     const decks = JSON.parse(localStorage.getItem('gac_decks') || '{}');
@@ -5750,8 +5753,9 @@ function openCardPicker(slotIdx, type) {
   SearchPanel._clearFiltersUI();
   SearchPanel._restoreFilters();
   SearchPanel._updateFilterVisibility();
-  // 直前のコマンダー選択の一覧が残っていたら作り直す(ユニットとコマンダーを混ぜない)
-  if ((SearchPanel._filteredCards || []).some(c => (c.type === 'CMD') !== (type === 'CMD'))) SearchPanel.applyFilters();
+  // 一覧は常にこのスロットの種別で作り直す。初回は種別未指定(MS+PL混在)の一覧が残っていて、
+  // PLスロットなのにMSが並び、タップしても「セット不可」で何も変わらなかった
+  SearchPanel.applyFilters();
   const isHalf = localStorage.getItem('abds_halfMode') !== '0';
   const ov2 = document.getElementById('pickerOverlay');
   if (isHalf) {
