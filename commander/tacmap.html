@@ -222,6 +222,8 @@ body.desk #sheet .pv .tp { font-size: 9px; padding: 0 3px; }
     <li>ユニットの下に名前とATK/HPのゲージが出ます(上の「表示」で 名前とゲージ / 名前 / なし を切り替え)。コマンダーのATK/HPはカードに無いので、詳細で入力できます。</li>
     <li>手札の上の<b>コスト</b>と<b>SP</b>、自分の<b>TIME</b>は左右にドラッグで増減、ダブルタップで初期値に戻ります。ユニットを出すとコストが減り、手札に戻すと返ってきます。</li>
     <li>詳細の右下の小さいPLカードを押すと、パイロット詳細に切り替わります。</li>
+    <li>「デッキ」の各陣営の<b>デッキ編集</b>で、ACデッキシミュでそのデッキを編集できます。編集したら左下の「戦術マップに戻る」で、その陣営に持ち帰れます(相手のデッキを編集しても、デッキシミュの自分の作業中デッキは元に戻ります)。</li>
+    <li>ユニットの長押しメニューの<b>表示を一時的に隠す</b>で、射程・ロック・ダメージ・名前を消してアイコンだけにできます。左下の「表示を戻す」で戻ります。</li>
     <li>誘導(ターゲットを自身に向ける)などのスキルを発動するとロック先が選び直されます。発動した効果は「発動中 ON/OFF」で切り替えられます。</li>
     <li>ダメージや射程はすべて<b>推定</b>です(カードに射程の数値が無いため、遠距離/近距離と戦術技の形から仮の値を置いています)。色一致ボーナスは値が非公開なので、既定は x1.0 で「デッキ」の中で変えられます。</li>
   </ul>
@@ -1406,7 +1408,7 @@ function openSheet() {
   const html = [`<div class="row"><b style="flex:1">デッキの設定</b><button id="sheetClose">閉じる</button></div>`];
   for (let s = 0; s < 3; s++) {
     const d = M.decks[s];
-    html.push(`<h3 class="s${s}">${SIDE_NAME[s]}</h3><select data-side="${s}" class="dsel">${srcs.map((x) => `<option value="${esc(x.id)}"${d && d.src === x.id ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>`
+    html.push(`<div class="row" style="margin-top:8px"><h3 class="s${s}" style="flex:1;margin:0">${SIDE_NAME[s]}</h3>${d ? `<button class="editDeck" data-side="${s}">デッキ編集</button>` : ''}</div><select data-side="${s}" class="dsel">${srcs.map((x) => `<option value="${esc(x.id)}"${d && d.src === x.id ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>`
       + `<textarea data-side="${s}" class="dcode" placeholder="ACデッキシミュのデッキコード(URLの#以降)" style="margin-top:4px;${d && d.src === 'code' ? '' : 'display:none'}">${esc(d && d.code || '')}</textarea>`
       + deckPreview(s));
   }
@@ -1417,6 +1419,7 @@ function openSheet() {
   document.getElementById('sheetInner').innerHTML = html.join('');
   document.getElementById('sheet').style.display = 'block';
   document.getElementById('sheetClose').onclick = closeSheet;
+  document.querySelectorAll('.editDeck').forEach((b) => { b.onclick = () => openDeckEditor(+b.dataset.side); });
   document.querySelectorAll('.dsel').forEach((sel) => { sel.onchange = () => {
     const s = +sel.dataset.side, id = sel.value;
     const ta = document.querySelector(`.dcode[data-side="${s}"]`);
@@ -1446,6 +1449,20 @@ function deckPreview(side) {
   if (b.commander) out.push(row(IMG(b.commander.number), esc(b.commander.msName), b.commander.stats ? `ATK${b.commander.stats.atk} HP${b.commander.stats.hp}` : 'ATK/HP 未入力', '<span class="tp tp-CMD">CMD</span>'));
   for (const u of b.units) out.push(row(IMG(u.msNumber), `${esc(u.msName)} / ${esc(u.plName)}`, `ATK${u.stats.atk} HP${u.stats.hp} ${esc(u.msCategory)}${u.colorMatch.ms || u.colorMatch.pl ? ' 色一致' : ''}`, `<span class="tp tp-${u.ptype}">${u.ptype}</span><div class="pst" style="text-align:right">コスト${u.cost}</div>`));
   return out.join('');
+}
+// ---- デッキ編集: ACデッキシミュでその陣営のデッキを開き、「戦術マップに戻る」で編集後のデッキを持ち帰る ----
+// 受け渡しはタブ内だけの sessionStorage。相手のデッキを編集したときは、デッキシミュの自分の作業中デッキを戻ってきたときに元に戻す
+const EDIT_RETURN = 'acds_tacmap_return', EDIT_RESULT = 'acds_tacmap_result', AUTOSAVE_BACKUP = 'acds_tacmap_autosave_backup';
+function openDeckEditor(side) {
+  const d = M.decks[side];
+  if (!d) return;
+  save();
+  try {
+    sessionStorage.setItem(EDIT_RETURN, JSON.stringify({ side }));
+    if (side !== 0) { const a = localStorage.getItem('gac_autosave'); if (a) sessionStorage.setItem(AUTOSAVE_BACKUP, a); else sessionStorage.removeItem(AUTOSAVE_BACKUP); }
+    else sessionStorage.removeItem(AUTOSAVE_BACKUP);
+  } catch (e) { /* 使えなければ戻るボタンは出ない */ }
+  location.href = './mobile.html#' + T.encodeDeckCode(d.cards, d.cmd);
 }
 function closeSheet() { if (isDesk()) return; document.getElementById('sheet').style.display = 'none'; }
 function afterDeckChange() { M.preview = null; save(); buildTrays(); draw(); showInfo(); renderFx(); if (isDesk()) refreshSheetPreview(); }
@@ -1522,17 +1539,27 @@ document.getElementById('howtoClose').onclick = () => { document.getElementById(
   } catch (e) { document.getElementById('loading').textContent = 'カードデータを読み込めませんでした'; return; }
   load();
   if (M.decks.every(Boolean)) rebuildAll(); else defaultDecks();
-  // ACデッキシミュの「戦術マップへ」から来たとき: そのデッキを自分のデッキにする
+  // ACデッキシミュから来たとき(「戦術マップへ」なら自分、「デッキ編集」から戻ったならその陣営)に、そのデッキを入れる。
+  // カードが変わった枠の配置だけ手札に戻し(コストも返す)、変わらなかった枠はそのまま
   try {
-    const h = JSON.parse(sessionStorage.getItem('acds_tacmap_result') || 'null');
-    sessionStorage.removeItem('acds_tacmap_result');
+    const h = JSON.parse(sessionStorage.getItem(EDIT_RESULT) || 'null');
+    sessionStorage.removeItem(EDIT_RESULT);
+    const side = h && [0, 1, 2].includes(h.side) ? h.side : 0;
     const d = h && T.parseDeckCode(h.code);
     if (d && (d.cards.some(Boolean) || d.cmd)) {
-      const prev = M.decks[0];
-      if (!prev || prev.cards.join(',') !== d.cards.join(',') || prev.cmd !== d.cmd) M.tokens = M.tokens.filter((t) => t.side !== 0);
-      setDeck(0, { src: 'code', code: h.code, cards: d.cards, cmd: d.cmd });
+      const prev = M.decks[side];
+      const changed = (slot) => !prev || (slot === 'cmd' ? prev.cmd !== d.cmd : prev.cards[slot] !== d.cards[slot] || prev.cards[slot + 5] !== d.cards[slot + 5]);
+      for (const t of M.tokens.filter((x) => x.side === side && changed(x.slot))) {
+        const u = unitOf(side, t.slot);
+        if (u && t.slot !== 'cmd') M.gauges[side].cost = Math.min(P.COST_MAX, M.gauges[side].cost + u.cost);
+        M.tokens = M.tokens.filter((x) => x !== t);
+      }
+      setDeck(side, { src: 'code', code: h.code, cards: d.cards, cmd: d.cmd });
       save();
     }
+    // 相手のデッキを編集していたら、デッキシミュの作業中デッキを元に戻す
+    const bk = sessionStorage.getItem(AUTOSAVE_BACKUP);
+    if (bk != null) { localStorage.setItem('gac_autosave', bk); sessionStorage.removeItem(AUTOSAVE_BACKUP); }
   } catch (e) { /* なし */ }
   // デッキシミュへ戻るボタン: PCはPC版、スマホはスマホ版
   if (!/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) document.getElementById('backBtn').href = './index.html';

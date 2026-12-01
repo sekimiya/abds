@@ -7730,10 +7730,25 @@ async function captureFullPage() {
     if (typeof DeckManager !== 'undefined' && typeof AppState !== 'undefined' && DeckManager.generateCode && (AppState.deck.some(function (n) { return n; }) || AppState.cmdCard)) return DeckManager.generateCode(); } catch (e) {}
     return (location.hash || '').slice(1).split('&')[0];
   }
+  // 戦術マップの「デッキ編集」から来たときは、その陣営(0=自分、1=左の相手、2=右の相手)へ持ち帰る
+  var ret = null;
+  try { ret = JSON.parse(sessionStorage.getItem('acds_tacmap_return') || 'null'); } catch (e) {}
   window.openAcTacMap = function () {
-    try { sessionStorage.setItem('acds_tacmap_result', JSON.stringify({ side: 0, code: currentCode() })); } catch (e) {}
+    try {
+      sessionStorage.setItem('acds_tacmap_result', JSON.stringify({ side: ret && [0, 1, 2].indexOf(ret.side) >= 0 ? ret.side : 0, code: currentCode() }));
+      sessionStorage.removeItem('acds_tacmap_return');
+    } catch (e) {}
     location.href = './tacmap.html';
   };
+  if (ret) {
+    var rb = document.createElement('button');
+    rb.type = 'button';
+    rb.textContent = '戦術マップに戻る' + (ret.side === 1 ? '(左の相手)' : ret.side === 2 ? '(右の相手)' : '');
+    rb.style.cssText = 'position:fixed;left:10px;bottom:calc(48px + env(safe-area-inset-bottom));z-index:9999;padding:10px 14px;'
+      + 'font-size:14px;font-weight:700;color:#04140e;background:#68efbd;border:none;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.5);cursor:pointer';
+    rb.onclick = window.openAcTacMap;
+    document.body.appendChild(rb);
+  }
   var menuBtn = document.getElementById('hamburgerBtn') || document.querySelector('.header-menu-wrap');
   if (menuBtn && menuBtn.parentNode) {
     var c = document.createElement('button');
