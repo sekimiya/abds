@@ -1,5 +1,5 @@
 // ABDS PWA Service Worker
-const CACHE_VERSION = 'abds-v103';
+const CACHE_VERSION = 'abds-v104';
 const APP_SHELL_CACHE = `app-shell-${CACHE_VERSION}`;
 const DATA_CACHE = `data-${CACHE_VERSION}`;
 const IMAGE_CACHE = 'card-images-v1';
@@ -80,6 +80,11 @@ self.addEventListener('fetch', (event) => {
 
   // Only handle same-origin requests below
   if (url.origin !== self.location.origin) return;
+
+  // アーセナルコマンダー版(commander/)はこのSWの対象外にする。
+  // ここを通すと、ネットワーク取得に失敗したときにキャッシュも無いため「Offline」だけの画面になり、
+  // ABからAC版へ切り替えられないことがあった(AC版はSWを使っていない)
+  if (url.pathname.includes('/commander/')) return;
 
   // Data JSON: strip query params for cache key
   const isData = url.pathname.includes('/data/') && url.pathname.endsWith('.json');
