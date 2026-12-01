@@ -33,6 +33,7 @@ textarea { height: 54px; resize: vertical; -webkit-user-select: text; user-selec
 #top h1 { font-size: 15px; margin: 0 auto 0 2px; white-space: nowrap; cursor: pointer; }
 #top h1 small { font-size: 10px; color: var(--gold); margin-left: 3px; vertical-align: top; }
 #top button { font-size: 12px; padding: 5px 9px; white-space: nowrap; }
+@media (max-width: 420px) { #top button { font-size: 11px; padding: 5px 4px !important; } #top { gap: 3px !important; padding-left: 5px; padding-right: 5px; } #top h1 small { display: none; } }
 #backBtn { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--s0); background: #10241c; color: var(--s0);
   display: flex; align-items: center; justify-content: center; text-decoration: none; box-shadow: 0 0 8px rgba(104,239,189,.35); }
 #backBtn span { display: block; font-size: 8px; line-height: 1.05; font-weight: 800; text-align: center; }
@@ -61,6 +62,15 @@ textarea { height: 54px; resize: vertical; -webkit-user-select: text; user-selec
 .tray-label .s0 { color: var(--s0); } .tray-label .s1 { color: var(--s1); } .tray-label .s2 { color: var(--s2); }
 .tray-label .pt { margin-left: auto; color: var(--gold); }
 
+/* コスト / SP / TIME のゲージ。左右にドラッグで増減、ダブルタップで初期値、PCはホイール */
+.gauges { width: 100%; max-width: 560px; display: flex; gap: 8px; padding: 0 10px 1px; font-size: 10px; }
+.gauges .gg { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1; }
+.gauges .gg > span:first-child { font-weight: 800; flex: none; }
+.gauges .bar { position: relative; flex: 1; height: 10px; background: #1b2633; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; touch-action: none; cursor: ew-resize; }
+.gauges .bar i { position: absolute; left: 0; top: 0; bottom: 0; }
+.gauges .bar b { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(0,0,0,.55); }
+.gauges .bar.drag { outline: 1px solid #fff; }
+.gauges .v { flex: none; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; color: #cfd8e3; }
 #mid { flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: center; padding: 2px 8px; }
 #fieldWrap { position: relative; }
 canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-touch-callout: none; }
@@ -109,6 +119,8 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
 #info .dmg i.up { color: var(--gold); } #info .dmg i.dn { color: #9fb0c4; }
 #info .chips { display: flex; flex-wrap: wrap; gap: 3px; }
 #info .chips span { border: 1px solid; border-radius: 3px; padding: 0 4px; font-size: 10px; font-weight: 700; }
+#info .cmdin { display: flex; gap: 6px; align-items: center; margin-top: 3px; font-size: 11px; }
+#info .cmdin input { width: 76px; padding: 2px 6px; font-size: 16px; }
 #info .seg { display: inline-flex; vertical-align: middle; }
 #info .seg button { padding: 1px 9px; font-size: 11px; border-radius: 0; }
 #info .seg button:first-child { border-radius: 5px 0 0 5px; } #info .seg button:last-child { border-radius: 0 5px 5px 0; }
@@ -131,6 +143,10 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
 #calcSheet .at { font-size: 11px; color: #cfd8e3; }
 #calcSheet .out { color: var(--muted); }
 #calcSheet .row { display: flex; justify-content: space-between; align-items: center; }
+#sheet .pv { display: grid; grid-template-columns: 30px 1fr auto; gap: 6px; align-items: center; font-size: 11px; background: var(--panel2); border-radius: 6px; padding: 3px; margin-top: 3px; }
+#sheet .pv img { width: 30px; height: 30px; object-fit: cover; object-position: 50% 20%; border-radius: 4px; }
+#sheet .pv > div { min-width: 0; } #sheet .pv .pnm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sheet .pv .pst { color: var(--muted); font-size: 10px; }
 #howto { position: fixed; inset: 0; z-index: 60; display: none; background: rgba(0,0,0,.65); }
 #howto .inner { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92vw, 520px); max-height: 86%; overflow-y: auto;
   background: var(--panel); border-radius: 12px; padding: 14px 16px; font-size: 13px; line-height: 1.7; -webkit-user-select: text; user-select: text; }
@@ -146,13 +162,17 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
     <button id="deckBtn">デッキ</button>
     <button id="lockBtn" class="on">ロック</button>
     <button id="calcBtn">ダメ計</button>
+    <button id="nameBtn" title="ユニットの下の表示を切り替え(名前とゲージ / 名前 / なし)">表示</button>
     <button id="clearBtn">全て戻す</button>
   </div>
   <div class="tray-label"><span class="s1"><b>左の相手</b> <span id="nm1"></span></span><span class="pt" id="pt1"></span></div>
+  <div class="gauges" id="gauge1"></div>
   <div class="tray s1" id="tray1"></div>
   <div class="tray-label"><span class="s2"><b>右の相手</b> <span id="nm2"></span></span><span class="pt" id="pt2"></span></div>
+  <div class="gauges" id="gauge2"></div>
   <div class="tray s2" id="tray2"></div>
   <div id="mid"><div id="fieldWrap"><canvas id="field"></canvas><div id="provisional"></div><div id="zoomBtns"><button data-z="all">全体</button><button data-z="left">左拡大</button><button data-z="right">右拡大</button></div><div id="fxPanel"></div><button id="showAllBtn" type="button">表示を戻す</button></div></div>
+  <div class="gauges" id="gauge0"></div>
   <div class="tray-label"><span class="s0"><b>自分</b> <span id="nm0"></span></span><span class="pt" id="pt0"></span></div>
   <div class="tray s0" id="tray0"></div>
 </div>
@@ -175,6 +195,9 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
     <li>戦場の右下の<b>左拡大</b>で自分と左の相手の側、<b>右拡大</b>で右の相手の側を大きく表示します。スマホは<b>2本指で広げても拡大</b>できます。拡大中は何もない所をドラッグで表示を動かせます。「全体」で戻ります。</li>
     <li>上の<b>ダメ計</b>で、今のロック関係のまま何サイクル(全員が1発ずつ当てる間)で落ちるかを、相手ごとに見られます。</li>
     <li>防衛のユニットからは、守っている戦艦/拠点へ<b>緑の点線の矢印</b>と守る範囲の円が出ます。円に敵が入るとその敵にロックし直します。守る対象は詳細の「守る対象」で選べます(占拠した拠点も選べます)。</li>
+    <li>ユニットの下に名前とATK/HPのゲージが出ます(上の「表示」で 名前とゲージ / 名前 / なし を切り替え)。コマンダーのATK/HPはカードに無いので、詳細で入力できます。</li>
+    <li>手札の上の<b>コスト</b>と<b>SP</b>、自分の<b>TIME</b>は左右にドラッグで増減、ダブルタップで初期値に戻ります。ユニットを出すとコストが減り、手札に戻すと返ってきます。</li>
+    <li>詳細の右下の小さいPLカードを押すと、パイロット詳細に切り替わります。</li>
     <li>誘導(ターゲットを自身に向ける)などのスキルを発動するとロック先が選び直されます。発動した効果は「発動中 ON/OFF」で切り替えられます。</li>
     <li>ダメージや射程はすべて<b>推定</b>です(カードに射程の数値が無いため、遠距離/近距離と戦術技の形から仮の値を置いています)。色一致ボーナスは値が非公開なので、既定は x1.0 で「デッキ」の中で変えられます。</li>
   </ul>
@@ -245,15 +268,21 @@ const M = {
   tokens: [],                 // { side, slot(0-4|'cmd'), x, y, aim(0=左の相手,1=右の相手) }
   hp: {}, points: [0, 0, 0], colorBonus: 0.04, showLock: true, zoom: 'all', pan: null,
   baseOwner: {},              // { left|right|top: side }(無ければ中立)
+  cmdStats: [{}, {}, {}],     // コマンダーの ATK/HP(カードに無いので手入力。未入力なら不明)
+  gauges: [{ cost: 5, sp: 0 }, { cost: 5, sp: 0 }, { cost: 5, sp: 0 }], // コスト(0〜25)とSPゲージ(0〜6)
+  time: 200,                  // 残り時間(200から)
+  label: 'full',              // ユニットの下の表示: full=名前とゲージ / name=名前だけ / none
+  infoMode: 'unit',           // 詳細: unit=ユニット / pilot=パイロット
   fx: [],                     // 発動中の効果 [{ id, side, slot, name, dur, on, buffs:[{side,slot,stat,mult}] }]
   sel: null, drag: null, hpDrag: null, locks: [], preview: null, dmgLabels: [],
 };
 let DETAILS = {}, INDEX = {};
 function save() {
-  try { localStorage.setItem(STORE, JSON.stringify({ decks: M.decks, tokens: M.tokens, hp: M.hp, points: M.points, colorBonus: M.colorBonus, showLock: M.showLock, baseOwner: M.baseOwner, fx: M.fx, zoom: M.zoom === 'pinch' ? 'all' : M.zoom })); } catch (e) { /* 保存できなくても動く */ }
+  try { localStorage.setItem(STORE, JSON.stringify({ decks: M.decks, tokens: M.tokens, hp: M.hp, points: M.points, colorBonus: M.colorBonus, showLock: M.showLock, baseOwner: M.baseOwner, fx: M.fx, cmdStats: M.cmdStats, gauges: M.gauges, time: M.time, label: M.label, zoom: M.zoom === 'pinch' ? 'all' : M.zoom })); } catch (e) { /* 保存できなくても動く */ }
 }
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s) Object.assign(M, { decks: s.decks || M.decks, tokens: s.tokens || [], hp: s.hp || {}, points: s.points || [0, 0, 0], colorBonus: s.colorBonus != null && s.colorBonus < 0.5 ? s.colorBonus : 0.04, showLock: s.showLock !== false, baseOwner: s.baseOwner || {}, fx: s.fx || [], zoom: ['left', 'right'].includes(s.zoom) ? s.zoom : 'all' }); } catch (e) { /* 壊れていたら初期状態 */ }
+  try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s) Object.assign(M, { decks: s.decks || M.decks, tokens: s.tokens || [], hp: s.hp || {}, points: s.points || [0, 0, 0], colorBonus: s.colorBonus != null && s.colorBonus < 0.5 ? s.colorBonus : 0.04, showLock: s.showLock !== false, baseOwner: s.baseOwner || {}, fx: s.fx || [], cmdStats: Array.isArray(s.cmdStats) ? s.cmdStats : [{}, {}, {}],
+      gauges: Array.isArray(s.gauges) && s.gauges.length === 3 ? s.gauges : M.gauges, time: s.time != null ? s.time : 200, label: s.label || 'full', zoom: ['left', 'right'].includes(s.zoom) ? s.zoom : 'all' }); } catch (e) { /* 壊れていたら初期状態 */ }
 }
 const IMG = (n) => (INDEX[n] && INDEX[n].front_url) || ('./images/' + n + '.webp');
 const unitOf = (side, slot) => { const b = M.built[side]; if (!b) return null; return slot === 'cmd' ? b.commander : b.units.find((u) => u.slot === slot) || null; };
@@ -279,13 +308,23 @@ function deckSources() {
   out.push({ id: 'code', label: 'デッキコードを貼り付け' });
   return out;
 }
+// コマンダーのATK/HPは手入力した値(色一致ボーナスは掛けない)。未入力なら stats を持たない(=不明)
+function applyCmdStats(side) {
+  const b = M.built[side];
+  if (!b || !b.commander) return;
+  const c = M.cmdStats[side] || {};
+  b.commander.stats = c.atk > 0 || c.hp > 0 ? { atk: +c.atk || 0, hp: Math.max(1, +c.hp || 0) } : null;
+}
 function setDeck(side, d) {
   M.decks[side] = d;
   M.built[side] = d ? T.buildDeck(d.cards, d.cmd, DETAILS, M.colorBonus) : null;
+  applyCmdStats(side);
   M.tokens = M.tokens.filter((t) => t.side !== side || unitOf(side, t.slot));
   if (M.sel && M.sel.side === side && !unitOf(side, M.sel.slot)) M.sel = null;
 }
-function rebuildAll() { for (let s = 0; s < 3; s++) if (M.decks[s]) M.built[s] = T.buildDeck(M.decks[s].cards, M.decks[s].cmd, DETAILS, M.colorBonus); }
+function rebuildAll() { for (let s = 0; s < 3; s++) if (M.decks[s]) { M.built[s] = T.buildDeck(M.decks[s].cards, M.decks[s].cmd, DETAILS, M.colorBonus); applyCmdStats(s); } }
+// ゲージの目盛り: 3デッキのユニットの最大値(1000未満なら1000)
+function statMax(k) { let m = 1000; for (const b of M.built) if (b) for (const u of b.units) m = Math.max(m, u.stats[k]); return m; }
 function defaultDecks() {
   const src = deckSources();
   const pick = (id) => src.find((x) => x.id === id);
@@ -324,6 +363,51 @@ function refreshTrays() {
     el.classList.toggle('sel', isSel(side, slot));
   });
   for (let s = 0; s < 3; s++) document.getElementById('pt' + s).textContent = M.points[s] + 'pt';
+}
+
+// ================= コスト / SP / TIME ゲージ =================
+const GAUGE_DEF = {
+  cost: { label: 'コスト', max: 25, step: 1, def: 5, seg: 5, col: '#ffd54a', fmt: (v) => `${v}/25` },
+  sp: { label: 'SP', max: 6, step: 0.5, def: 0, seg: 6, col: '#c9a6ff', fmt: (v) => `${v}/6` },
+  time: { label: 'TIME', max: 200, step: 1, def: 200, seg: 4, col: '#3ddc84', fmt: (v) => String(v) },
+};
+function renderGauges() {
+  for (let side = 0; side < 3; side++) {
+    const el = document.getElementById('gauge' + side);
+    if (!el) continue;
+    const keys = side === 0 ? ['cost', 'sp', 'time'] : ['cost', 'sp'];
+    const val = (k) => (k === 'time' ? M.time : M.gauges[side][k]);
+    el.innerHTML = keys.map((k) => {
+      const d = GAUGE_DEF[k], v = val(k);
+      const ticks = Array.from({ length: d.seg - 1 }, (_, i) => `<b style="left:${(i + 1) / d.seg * 100}%"></b>`).join('');
+      return `<div class="gg"><span style="color:${d.col}">${d.label}</span><span class="bar" data-k="${k}" title="左右にドラッグで増減、ダブルタップで初期値"><i style="width:${Math.max(0, v) / d.max * 100}%;background:${v < 0 ? '#ff5470' : d.col}"></i>${ticks}</span><span class="v" style="${v < 0 ? 'color:#ff6b6b' : ''}">${d.fmt(v)}</span></div>`;
+    }).join('');
+    el.querySelectorAll('.bar').forEach((bar) => {
+      const k = bar.dataset.k, d = GAUGE_DEF[k];
+      const setV = (v) => {
+        v = Math.min(d.max, Math.max(k === 'cost' ? -25 : 0, Math.round(v / d.step) * d.step));
+        if (k === 'time') M.time = v; else M.gauges[side][k] = v;
+        bar.querySelector('i').style.width = Math.max(0, v) / d.max * 100 + '%';
+        bar.nextElementSibling.textContent = d.fmt(v);
+      };
+      bar.onpointerdown = (ev) => {
+        ev.preventDefault();
+        const x0 = ev.clientX, y0 = ev.clientY, v0 = val(k);
+        let moved = false;
+        bar.classList.add('drag');
+        const mv = (e) => { if (e.pointerId !== ev.pointerId) return; const dx = e.clientX - x0, dy = e.clientY - y0; if (!moved && Math.hypot(dx, dy) > 4) moved = true; if (moved) setV(v0 + (dx - dy) / 160 * d.max); };
+        const up = (e) => {
+          if (e.pointerId !== ev.pointerId) return;
+          document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up);
+          bar.classList.remove('drag');
+          if (!moved) { const now = Date.now(); if (bar._last && now - bar._last < 350) { setV(d.def); bar._last = 0; } else bar._last = now; }
+          save(); renderGauges();
+        };
+        document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+      };
+      bar.onwheel = (e) => { e.preventDefault(); setV(val(k) + (e.deltaY < 0 ? d.step : -d.step)); save(); };
+    });
+  }
 }
 
 // ================= 画面サイズ =================
@@ -646,11 +730,31 @@ function drawToken(t) {
     ctx.fillStyle = 'rgba(0,0,0,.85)'; ctx.beginPath(); ctx.arc(x + r * 0.8, y - r * 0.8, 7.5, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = tgtCol; ctx.lineWidth = 1.2; ctx.stroke(); ctx.fillStyle = tgtCol; ctx.fillText(lbl, x + r * 0.8, y - r * 0.8 + 0.5);
   }
-  if (!t.dragging && !M.hideAll) {
-    const name = u.msName.length > 8 ? u.msName.slice(0, 7) + '…' : u.msName;
-    ctx.font = 'bold 9px sans-serif'; ctx.textBaseline = 'top'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.85)';
-    ctx.strokeText(name, x, y + r + 4); ctx.fillStyle = '#fff'; ctx.fillText(name, x, y + r + 4);
-    if (!cmd) { const s2 = `ATK${u.stats.atk} HP${u.stats.hp}`; ctx.font = '8px sans-serif'; ctx.strokeText(s2, x, y + r + 14); ctx.fillStyle = '#9fd8ff'; ctx.fillText(s2, x, y + r + 14); }
+  if (!t.dragging && !M.hideAll && M.label !== 'none') drawTokenLabel(u, cmd, x, y + r + 4);
+  ctx.restore();
+}
+
+// ユニットの下: MS名、PL名(コマンダーは「コマンダー」)、ATK/HPのゲージ(ABの戦術マップと同じ形)
+function drawTokenLabel(u, cmd, x, y) {
+  ctx.save();
+  const cut = (n) => (n.length > 9 ? n.slice(0, 8) + '…' : n);
+  ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.85)';
+  ctx.strokeText(cut(u.msName), x, y); ctx.fillStyle = '#fff'; ctx.fillText(cut(u.msName), x, y);
+  ctx.font = 'bold 8px sans-serif';
+  const sub = cmd ? 'コマンダー' : cut(u.plName);
+  ctx.strokeText(sub, x, y + 10); ctx.fillStyle = cmd ? '#ffd54a' : '#7fd4ff'; ctx.fillText(sub, x, y + 10);
+  if (M.label === 'full') {
+    const lw = 14, bw = 40, bh = 4, gap = 2, top = y + 21, w = lw + bw + 4, left = x - w / 2;
+    ctx.fillStyle = 'rgba(8,12,18,0.8)'; ctx.fillRect(left, top - 1, w, 2 * (bh + gap) + 1);
+    ctx.font = 'bold 6.5px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    [['atk', 'ATK', '#ef5350'], ['hp', 'HP', '#66bb6a']].forEach(([k, l, col], i) => {
+      const by = top + i * (bh + gap);
+      ctx.fillStyle = col; ctx.fillText(l, left + 1.5, by + bh / 2 + 0.5);
+      const bx = left + lw + 2;
+      ctx.fillStyle = '#26313d'; ctx.fillRect(bx, by, bw, bh);
+      if (u.stats) { ctx.fillStyle = col; ctx.fillRect(bx, by, bw * Math.min(1, u.stats[k] / statMax(k)), bh); }
+      else if (i === 0) { ctx.fillStyle = '#8b9bb0'; ctx.textAlign = 'center'; ctx.fillText('未入力', bx + bw / 2, by + bh + 1); ctx.textAlign = 'left'; }
+    });
   }
   ctx.restore();
 }
@@ -748,7 +852,7 @@ function placeDamageLabels() {
   for (const t of M.tokens) {
     const x = X(t.x), y = X(t.y), rr = r * (t.slot === 'cmd' ? 1.25 : 1) + 7;
     obs.push({ x: x - rr, y: y - rr - (t.slot === 'cmd' ? 10 : 0), w: rr * 2, h: rr * 2 + (t.slot === 'cmd' ? 10 : 0), wt: 3 });
-    obs.push({ x: x - 30, y: y + rr - 3, w: 60, h: 22 });
+    obs.push({ x: x - 30, y: y + rr - 3, w: 60, h: M.label === 'full' ? 36 : M.label === 'name' ? 22 : 0 });
   }
   for (const s of STRUCTS) { const sr = X(STRUCT_R[s.kind]) * 1.4 + 2; obs.push({ x: X(s.x) - Math.max(sr, 20), y: X(s.y) - sr, w: Math.max(sr, 20) * 2, h: sr * 2 + 16 }); }
   ctx.save();
@@ -870,6 +974,13 @@ function dragEnd(ev) {
   } else {
     const pos = toField(ev.clientX + d.offX, ev.clientY + d.offY, 14);
     const prev = tokenOf(d.side, d.slot);
+    // ユニットを新しく出したらコストを払い、手札に戻したら返す(コマンダーはコスト無し)
+    const cu = unitOf(d.side, d.slot);
+    if (cu && d.slot !== 'cmd') {
+      if (pos && !prev) M.gauges[d.side].cost = Math.max(-25, M.gauges[d.side].cost - cu.cost);
+      if (!pos && prev) M.gauges[d.side].cost = Math.min(P.COST_MAX, M.gauges[d.side].cost + cu.cost);
+      renderGauges();
+    }
     M.tokens = M.tokens.filter((t) => !(t.side === d.side && t.slot === d.slot));
     if (pos) {
       const tok = { side: d.side, slot: d.slot, x: +pos.x.toFixed(4), y: +pos.y.toFixed(4) };
@@ -1123,6 +1234,7 @@ document.getElementById('calcSheet').addEventListener('pointerdown', (e) => { if
 
 // ================= 詳細 =================
 function hideInfo() { const el = document.getElementById('info'); el.style.display = 'none'; }
+const toIntSafe = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : 0; };
 const bar = (label, v, max, col) => `<div class="bar"><span style="color:${col}">${label}</span><span class="g"><i style="width:${Math.min(100, v / max * 100)}%;background:${col}"></i></span><b>${v}</b></div>`;
 function showInfo() {
   const el = document.getElementById('info');
@@ -1131,22 +1243,39 @@ function showInfo() {
   const u = unitOf(side, slot);
   if (!u) { hideInfo(); return; }
   const t = tokenOf(side, slot);
+  // 別のユニットを選んだらユニット詳細から始める
+  const key = side + ':' + slot;
+  if (M.infoKey !== key) { M.infoKey = key; M.infoMode = 'unit'; }
   const parts = [];
   const sec = (l, h) => `<div class="sec"><span>${l}</span>${h}</div>`;
   if (slot === 'cmd') {
     parts.push(`<div class="infotop"><b style="color:${SIDE_COL[side]}">${SIDE_NAME[side]}のコマンダー</b><div class="chips">${u.colors.map((c) => `<span style="color:${T.COLOR_HEX[c]};border-color:${T.COLOR_HEX[c]}">${c}</span>`).join('')}<span style="color:#ccc;border-color:#555">${esc(u.msCategory)}</span></div>`
-      + `<div class="muted" style="font-size:10px">ATK/HP はカードに載っていません(不明)。タイプの有利不利はありません</div></div>`);
+      + (u.stats ? bar('ATK', u.stats.atk, statMax('atk'), '#ef5350') + bar('HP', u.stats.hp, statMax('hp'), '#66bb6a') + dmgHtml(u) : '')
+      + `<div class="cmdin">ATK <input type="number" inputmode="numeric" data-cs="atk" value="${esc((M.cmdStats[side] || {}).atk || '')}" placeholder="不明"> HP <input type="number" inputmode="numeric" data-cs="hp" value="${esc((M.cmdStats[side] || {}).hp || '')}" placeholder="不明"></div>`
+      + `<div class="muted" style="font-size:10px">ATK/HP はカードに載っていないので、わかれば入力してください(ロック・ダメ計に使います)。タイプの有利不利はありません</div></div>`);
     parts.push(`<div class="cardwrap"><img class="cardimg" src="${IMG(u.number)}" alt=""></div>`);
     if (u.ability) parts.push(sec('MSアビリティ', `<b>${esc(u.ability.name)}</b>${u.ability.cost != null ? '(コスト' + u.ability.cost + ')' : ''}<br><span class="muted">${esc(u.ability.description)}</span>`));
     if (u.skillText) parts.push(sec('コマンダースキル', `<span class="muted">${esc(u.skillText)}</span>`));
     if (u.system) parts.push(sec('コマンダーシステム(バトル中1回)', `<b>${esc(u.system.name)}</b><br><span class="muted">${esc(u.system.description)}</span>`));
+  } else if (M.infoMode === 'pilot' && u.plNumber) {
+    // パイロット詳細(右下の小さいカードを押すと切り替わる)
+    const pl = (DETAILS[u.plNumber] && DETAILS[u.plNumber].ocr_data) || {};
+    const ps = pl.stats || {};
+    parts.push(`<div class="infotop"><b style="color:#7fd4ff">${esc(u.plName)}</b> <span class="tp tp-${u.ptype}">${u.ptype}</span> <span class="muted">搭乗: ${esc(u.msName)}</span>`
+      + bar('ATK', toIntSafe(ps.atk), 600, '#ef5350') + bar('HP', toIntSafe(ps.hp), 600, '#66bb6a')
+      + `<div class="muted" style="font-size:10px">PLカード単体の値(ゲージは600で満タン)</div></div>`);
+    parts.push(`<div class="cardwrap"><img class="cardimg" src="${IMG(u.plNumber)}" alt=""><img class="cardsub" src="${IMG(u.msNumber)}" alt="" title="ユニット詳細へ"></div>`);
+    if (u.skill) parts.push(sec('PLスキル', `<b>${esc(u.skill.name)}</b><br>条件: ${esc(u.skill.trigger || '-')}<br>効果: ${esc(u.skill.effect)}`));
+    else parts.push(sec('PLスキル', 'なし'));
+    if (pl.traits && pl.traits.length) parts.push(sec('特徴', esc(pl.traits.join(' / '))));
+    if ((pl.colors || []).length) parts.push(sec('色', esc(pl.colors.join(' ')) + (u.colorMatch.pl ? '(コマンダーと一致)' : '')));
   } else {
-    const max = 1400;
+    const max = statMax('atk'), maxH = statMax('hp');
     parts.push(`<div class="infotop"><b style="color:${SIDE_COL[side]}">${esc(u.msName)}</b> <span class="tp tp-${u.ptype}">${u.ptype}</span> <span class="muted">${esc(u.msCategory)} / コスト${u.cost}</span>`
-      + bar('ATK', u.stats.atk, max, '#ef5350') + bar('HP', u.stats.hp, max, '#66bb6a')
+      + bar('ATK', u.stats.atk, max, '#ef5350') + bar('HP', u.stats.hp, maxH, '#66bb6a')
       + `<div class="chips">${u.colors.map((c) => `<span style="color:${T.COLOR_HEX[c]};border-color:${T.COLOR_HEX[c]}">${c}${(u.colorMatch.ms || u.colorMatch.pl) ? ' 一致' : ''}</span>`).join('')}<span style="color:#ff8a8a;border-color:#ff8a8a">射程(推定) ${u.msCategory}</span></div>`
       + dmgHtml(u) + '</div>');
-    parts.push(`<div class="cardwrap"><img class="cardimg" src="${IMG(u.msNumber)}" alt="">${u.plNumber ? `<img class="cardsub" src="${IMG(u.plNumber)}" alt="">` : ''}</div>`);
+    parts.push(`<div class="cardwrap"><img class="cardimg" src="${IMG(u.msNumber)}" alt="">${u.plNumber ? `<img class="cardsub" src="${IMG(u.plNumber)}" alt="" title="パイロット詳細へ">` : ''}</div>`);
     if (u.ability) parts.push(sec('MSアビリティ', `<b>${esc(u.ability.name)}</b>(${u.ability.auto ? '出撃時発動' : 'コスト' + (u.ability.cost == null ? '-' : u.ability.cost)})<br><span class="muted">${esc(u.ability.description)}</span>`));
     if (u.sp) parts.push(sec('戦術技', `<b>${esc(u.sp.name)}</b>(SP${u.sp.cost} / 威力${u.sp.power} / ${esc(u.sp.shape || u.sp.target)})<br><span class="muted">${esc(u.sp.description)}</span>`));
     if (u.skill) parts.push(sec('PLスキル', `<b>${esc(u.skill.name)}</b><br><span class="muted">条件: ${esc(u.skill.trigger || '-')}<br>効果: ${esc(u.skill.effect)}</span>`));
@@ -1182,6 +1311,13 @@ function showInfo() {
   el.style.display = 'block';
   el.querySelectorAll('[data-aim]').forEach((b) => { b.onclick = () => { t.aim = +b.dataset.aim; save(); draw(); showInfo(); }; });
   el.querySelectorAll('[data-guard]').forEach((b) => { b.onclick = () => { t.guard = b.dataset.guard; save(); draw(); showInfo(); }; });
+  const sub = el.querySelector('.cardsub');
+  if (sub) sub.onclick = () => { M.infoMode = M.infoMode === 'pilot' ? 'unit' : 'pilot'; showInfo(); };
+  el.querySelectorAll('[data-cs]').forEach((inp) => { inp.onchange = () => {
+    const v = parseInt(inp.value, 10);
+    M.cmdStats[side] = { ...(M.cmdStats[side] || {}), [inp.dataset.cs]: Number.isFinite(v) && v > 0 ? v : undefined };
+    applyCmdStats(side); save(); draw(); showInfo();
+  }; });
 }
 function dmgHtml(u) {
   const raw = u.stats.atk * P.DAMAGE_PER_ATK;
@@ -1202,7 +1338,8 @@ function openSheet() {
   for (let s = 0; s < 3; s++) {
     const d = M.decks[s];
     html.push(`<h3 class="s${s}">${SIDE_NAME[s]}</h3><select data-side="${s}" class="dsel">${srcs.map((x) => `<option value="${esc(x.id)}"${d && d.src === x.id ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>`
-      + `<textarea data-side="${s}" class="dcode" placeholder="ACデッキシミュのデッキコード(URLの#以降)" style="margin-top:4px;${d && d.src === 'code' ? '' : 'display:none'}">${esc(d && d.code || '')}</textarea>`);
+      + `<textarea data-side="${s}" class="dcode" placeholder="ACデッキシミュのデッキコード(URLの#以降)" style="margin-top:4px;${d && d.src === 'code' ? '' : 'display:none'}">${esc(d && d.code || '')}</textarea>`
+      + deckPreview(s));
   }
   html.push(`<h3>色一致ボーナス(推定)</h3><div class="row"><span class="note" style="flex:1">コマンダーと色が一致したカード1枚ごとに、デッキ全員の ATK/HP を上げる割合。対戦動画のHP表示(全10枚一致で x1.40)から +4% と推定。公式の値は非公開</span>
     <select id="cbSel" style="width:110px">${[0, 0.02, 0.03, 0.04, 0.05].map((v) => `<option value="${v}"${M.colorBonus === v ? ' selected' : ''}>+${Math.round(v * 100)}%/枚</option>`).join('')}</select></div>`
@@ -1230,6 +1367,16 @@ function openSheet() {
     afterDeckChange();
   }; });
   document.getElementById('cbSel').onchange = (e) => { M.colorBonus = +e.target.value; rebuildAll(); afterDeckChange(); openSheet(); };
+}
+// デッキの中身(ABの戦術マップと同じ形): コマンダーと、ユニットごとに MS / PL・ATK・HP・タイプ・コスト
+function deckPreview(side) {
+  const b = M.built[side];
+  if (!b) return '';
+  const row = (img, name, st, right) => `<div class="pv"><img src="${img}" alt=""><div><div class="pnm">${name}</div><div class="pst">${st}</div></div><div>${right}</div></div>`;
+  const out = [];
+  if (b.commander) out.push(row(IMG(b.commander.number), esc(b.commander.msName), b.commander.stats ? `ATK${b.commander.stats.atk} HP${b.commander.stats.hp}` : 'ATK/HP 未入力', '<span class="tp tp-CMD">CMD</span>'));
+  for (const u of b.units) out.push(row(IMG(u.msNumber), `${esc(u.msName)} / ${esc(u.plName)}`, `ATK${u.stats.atk} HP${u.stats.hp} ${esc(u.msCategory)}${u.colorMatch.ms || u.colorMatch.pl ? ' 色一致' : ''}`, `<span class="tp tp-${u.ptype}">${u.ptype}</span><div class="pst" style="text-align:right">コスト${u.cost}</div>`));
+  return out.join('');
 }
 function closeSheet() { document.getElementById('sheet').style.display = 'none'; }
 function afterDeckChange() { M.preview = null; save(); buildTrays(); draw(); showInfo(); renderFx(); }
@@ -1279,11 +1426,15 @@ for (let s = 0; s < 3; s++) {
 }
 document.getElementById('deckBtn').onclick = openSheet;
 document.getElementById('calcBtn').onclick = openCalc;
+document.getElementById('nameBtn').onclick = (e) => {
+  M.label = M.label === 'full' ? 'name' : M.label === 'name' ? 'none' : 'full';
+  e.target.classList.toggle('on', M.label !== 'none'); save(); draw();
+};
 document.getElementById('showAllBtn').onclick = () => setHideAll(false);
 // 左拡大/右拡大: もう一度押すと全体に戻る
 document.querySelectorAll('#zoomBtns button').forEach((b) => { b.onclick = () => setZoom(b.dataset.z === 'all' || (M.zoom === b.dataset.z && !view.pinched) ? 'all' : b.dataset.z); });
 document.getElementById('lockBtn').onclick = (e) => { M.showLock = !M.showLock; e.target.classList.toggle('on', M.showLock); save(); draw(); };
-document.getElementById('clearBtn').onclick = () => { M.tokens = []; M.hp = {}; M.points = [0, 0, 0]; M.baseOwner = {}; M.fx = []; M.sel = null; M.preview = null; save(); refreshTrays(); draw(); showInfo(); renderFx(); };
+document.getElementById('clearBtn').onclick = () => { M.tokens = []; M.hp = {}; M.points = [0, 0, 0]; M.baseOwner = {}; M.fx = []; M.gauges = [0, 1, 2].map(() => ({ cost: 5, sp: 0 })); M.time = 200; renderGauges(); M.sel = null; M.preview = null; save(); refreshTrays(); draw(); showInfo(); renderFx(); };
 document.getElementById('title').onclick = () => { document.getElementById('howto').style.display = 'block'; };
 document.getElementById('howtoClose').onclick = () => { document.getElementById('howto').style.display = 'none'; };
 
@@ -1313,7 +1464,8 @@ document.getElementById('howtoClose').onclick = () => { document.getElementById(
   document.getElementById('app').style.display = 'flex';
   document.getElementById('lockBtn').classList.toggle('on', M.showLock);
   document.getElementById('provisional').textContent = '戦場の形・数値は仮(推定)';
-  buildTrays(); resize(); showInfo();
+  document.getElementById('nameBtn').classList.toggle('on', M.label !== 'none');
+  buildTrays(); renderGauges(); resize(); showInfo();
   try { if (!localStorage.getItem('acds_tacmap_howto_seen')) { document.getElementById('howto').style.display = 'block'; localStorage.setItem('acds_tacmap_howto_seen', '1'); } } catch (e) { /* なし */ }
 })();
 </script>
