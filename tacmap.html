@@ -103,7 +103,7 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
 #unitMenu .ttl { font-size: 12px; font-weight: 700; color: var(--muted); }
 #unitMenu button { font-size: 13px; padding: 8px 10px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #unitMenu button.danger { border-color: var(--cpu); color: #ff8a9b; }
-#showAllBtn { position: absolute; left: 6px; top: 6px; z-index: 6; display: none; font-size: 12px; padding: 5px 14px;
+#showAllBtn { position: absolute; left: 6px; top: 6px; z-index: 6; display: none; font-size: 11px; padding: 4px 10px;
   background: var(--mine); color: #04140e; border: none; font-weight: 700; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
 #zoomReset { position: absolute; right: 6px; top: 6px; z-index: 6; display: none; font-size: 11px; padding: 4px 10px; background: rgba(20,28,38,.88); }
 #fxPanel { position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 5; display: none; max-height: 30%; overflow-y: auto;
@@ -391,7 +391,7 @@ body.desk canvas#field { cursor: default; }
     <li>スマホは戦場を<b>2本指で広げると拡大</b>できます(最大3倍)。PCは<b>マウスホイール</b>(拠点・戦艦の上では耐久の増減)か<b>トラックパッドのピンチ</b>で、カーソルの位置を中心に拡大・縮小します。拡大中は何もない所をドラッグすると表示が動きます。右上の「全体」で戻ります。</li>
     <li>手札と戦場の間の<b>SPゲージ</b>(SQ/EBはデッキでSQリンク/EBリンクが成立しているときだけ)は、拠点と同じく<b>左右にドラッグ</b>で増減、ダブルタップで0、PCはホイールでも増減します。発動メニューでは、ゲージが足りない戦術技に「不足」と出ます。</li>
     <li>ロックのダメージは距離で武器が変わります。メインの射程内ならメイン、メインが届かずサブだけ届くならサブで計算します(詳細とダメ計にどちらの武器か出ます)。</li>
-    <li>ユニットの長押しメニューの<b>表示を一時的に隠す</b>で、射程・ロック・ダメージ・名前を消してアイコンだけにできます。左上の「表示を戻す」で戻ります。</li>
+    <li>ユニットの長押しメニューの<b>このユニットの表示を隠す</b>で、そのユニットの射程・ロック・ダメージ・名前を消してアイコンだけにできます(ほかのユニットからそのユニットへのロックは出ます)。<b>全ての表示を一時的に隠す</b>は全部を消してアイコンだけにします。どちらも左上のボタンかメニューで戻ります。</li>
     <li>上の<b>ダメ計</b>で、今のロック関係のまま何サイクル(全員が1発ずつ当てる間)で落ちるかを、相手ごとに見られます。戦術技とMSアビリティを先に撃った場合も出ます。</li>
     <li>上の<b>バフ</b>で、戦術技・EB・SQUAD SP・UNITED SP・MSアビリティ・PLスキルの強化/弱体を<b>ON/OFF</b>して、発動した状態を再現できます(スキルは撃たずに効果だけ)。かかる可能性のある効果を、<b>全体バフ</b>(全味方・全敵。ONで対象の全員)、ユニットごとの<b>自バフ</b>(自分の技)・<b>他バフ</b>(味方の技で範囲内の味方に)・<b>弱体</b>(相手の技で当てられた時)に分けて出します。効果文から読めない効果や作戦カードの効果は「手動で追加」で、ユニットか拠点/戦艦を選んで%を入れます。ONの効果はロックのダメージとダメ計に掛かります。</li>
     <li>戦術技とMSアビリティの攻撃は、効果文の当てる相手が「敵」(敵単体に、ロックオン中の敵に など)なら<b>拠点と戦艦にも当たる</b>として計算します。「敵ユニット」と書かれた技はユニットにだけ当たります。今のロック先に届くなら、ロック先に撃ちます。</li>
@@ -713,12 +713,14 @@ function draw() {
   M.locks = computeLocks(placed);
   // 「表示を一時的に隠す」中は、射程・ロック・ダメージ・名前などを出さず、戦場とユニットのアイコンだけにする
   const clean = M.hideAll;
-  if (!clean) for (const t of placed) drawRanges(t); // 武器の射程は常に出す
+  // ユニットごとに隠したものは、そのユニットの射程・ロック・効果の印・名前を出さない
+  const shown = (t) => !unitHidden(t);
+  if (!clean) for (const t of placed) if (shown(t)) drawRanges(t); // 武器の射程は常に出す
   const selT = M.sel && placed.find((t) => t.side === M.sel.side && t.slot === M.sel.slot);
-  if (selT && !clean) drawSelRanges(selT);
+  if (selT && !clean && shown(selT)) drawSelRanges(selT);
   M.dmgLabels = [];
-  if (M.showLock && !clean) { for (const lk of M.locks) drawGuard(lk); for (const lk of M.locks) drawLock(lk); }
-  if (!clean) { drawPreview(); for (const t of placed) drawFxMarks(t); }
+  if (M.showLock && !clean) { for (const lk of M.locks) if (shown(lk.from)) drawGuard(lk); for (const lk of M.locks) if (shown(lk.from)) drawLock(lk); }
+  if (!clean) { if (!M.preview || !M.hiddenUnits.has(M.preview.owner.side + ':' + M.preview.owner.slot)) drawPreview(); for (const t of placed) if (shown(t)) drawFxMarks(t); }
   for (const t of placed) drawToken(t);
   if (!clean) placeDamageLabels(placed);
 }
@@ -1297,7 +1299,8 @@ function openUnitMenu(t, x, y) {
   const mine = M.fx.filter((f) => f.owner.side === t.side && f.owner.slot === t.slot);
   m.innerHTML = `<div class="ttl">${esc(u.msName)}</div>`
     + `<button data-act="info">詳細を見る</button>`
-    + `<button data-act="hideall">${M.hideAll ? '表示を戻す' : '表示を一時的に隠す(アイコンだけ)'}</button>`
+    + `<button data-act="hideone">${unitHidden(t) ? 'このユニットの表示を戻す' : 'このユニットの表示を隠す(アイコンだけ)'}</button>`
+    + `<button data-act="hideall">${M.hideAll ? '全ての表示を戻す' : '全ての表示を一時的に隠す'}</button>`
     + skillItems(u).map((it) => { const note = gaugeNote(t.side, u, it.id); return `<button data-act="${it.id}" style="border-left:3px solid ${it.col}${note ? ';opacity:.6' : ''}">${esc(it.label)}${note ? `<small style="color:#ff8a9b">${esc(note)}</small>` : ''}</button>`; }).join('')
     + mine.map((f) => `<button data-act="tg:${esc(f.id)}" style="border-left:3px solid ${f.on !== false ? '#68efbd' : '#55606d'}">発動中 ${f.on !== false ? 'ON' : 'OFF'}: ${esc(f.name)}</button>`).join('')
     + (mine.length ? `<button data-act="clearfx" class="danger">このユニットの効果を消す(${mine.length})</button>` : '')
@@ -1307,6 +1310,7 @@ function openUnitMenu(t, x, y) {
     closeUnitMenu();
     if (a === 'info') { M.sel = { side: t.side, slot: t.slot }; M.selTac = null; refreshTrays(); draw(); showInfo(); return; }
     if (a === 'hideall') { setHideAll(!M.hideAll); return; }
+    if (a === 'hideone') { setUnitHidden(t, !unitHidden(t)); return; }
     if (a.startsWith('tg:')) { const f = M.fx.find((x) => x.id === a.slice(3)); if (f) f.on = f.on === false; renderFxPanel(); draw(); showInfo(); return; }
     if (a === 'clearfx') { M.fx = M.fx.filter((f) => !mine.includes(f)); M.preview = null; renderFxPanel(); draw(); showInfo(); return; }
     if (a !== 'cancel') activateSkill(t, a);
@@ -1317,11 +1321,24 @@ function openUnitMenu(t, x, y) {
   m.style.top = Math.max(6, Math.min(window.innerHeight - h - 6, y - h - 24)) + 'px';
 }
 // 表示を一時的に隠す: 戦場の上に「表示を戻す」ボタンを出す(保存はしない。開き直すと元に戻る)
+//   全て = 射程・ロック・ダメージ・名前・効果の欄をすべて隠す
+//   ユニットごと = そのユニットの射程・ロック・ダメージ・名前・効果の印だけ隠す(ほかのユニットからそのユニットへのロックは出す)
+M.hiddenUnits = new Set();
+const unitHidden = (t) => M.hiddenUnits.has(t.side + ':' + t.slot);
+function setUnitHidden(t, on) {
+  if (on) { M.hiddenUnits.add(t.side + ':' + t.slot); if (isSel(t.side, t.slot)) { M.sel = null; hideInfo(); } } else M.hiddenUnits.delete(t.side + ':' + t.slot);
+  updateShowAllBtn(); draw();
+}
+function updateShowAllBtn() {
+  const b = document.getElementById('showAllBtn'), n = M.hiddenUnits.size;
+  b.style.display = M.hideAll || n ? 'block' : 'none';
+  b.textContent = M.hideAll ? '表示を戻す' : `隠したユニットの表示を戻す(${n})`;
+}
 function setHideAll(on) {
   M.hideAll = on;
   if (on) { M.sel = null; hideInfo(); document.getElementById('fxPanel').style.display = 'none'; document.getElementById('fxStrip').style.display = 'none'; }
   else renderFxPanel();
-  document.getElementById('showAllBtn').style.display = on ? 'block' : 'none';
+  updateShowAllBtn();
   draw();
 }
 function closeUnitMenu() { document.getElementById('unitMenu').style.display = 'none'; }
@@ -1738,7 +1755,7 @@ function drawToken(t) {
     ctx.fillStyle = moved ? '#ffd54a' : '#fff'; ctx.font = 'bold 9px sans-serif';
     ctx.fillText(lane === 0 ? '左' : '右', x + r * 0.8, y - r * 0.8 + 0.5);
   }
-  if (M.label !== 'none' && !t.dragging && !M.hideAll) drawTokenLabel(u, x, y + r + 5);
+  if (M.label !== 'none' && !t.dragging && !M.hideAll && !unitHidden(t)) drawTokenLabel(u, x, y + r + 5);
   ctx.restore();
 }
 
@@ -2493,12 +2510,13 @@ function setToggle(id, on) { document.getElementById(id).classList.toggle('on', 
   document.getElementById('calcBtn').onclick = openCalc;
   document.getElementById('buffBtn').onclick = openBuff;
   document.getElementById('zoomReset').onclick = () => setZoom(1, 0, 0);
-  document.getElementById('showAllBtn').onclick = () => setHideAll(false);
+  // 全てを隠しているときはそれを戻し、ユニットごとに隠しているときはそのユニットを全部戻す
+  document.getElementById('showAllBtn').onclick = () => { if (M.hideAll) setHideAll(false); else { M.hiddenUnits.clear(); updateShowAllBtn(); draw(); } };
   document.getElementById('lockBtn').onclick = () => { M.showLock = !M.showLock; setToggle('lockBtn', M.showLock); save(); draw(); };
   // 名前とゲージ → 名前だけ → なし の順に切り替え
   document.getElementById('nameBtn').onclick = () => { M.label = { full: 'name', name: 'none', none: 'full' }[M.label]; setLabelBtn(); save(); draw(); };
   // 全て戻す: ユニットを手札に戻し、拠点/戦艦の耐久を満タン、コストを15に戻す
-  document.getElementById('clearBtn').onclick = () => { M.tokens = []; M.sel = null; M.hp = {}; M.fx = []; M.preview = null; M.gauges = [{ sp: 0, sq: 0, eb: 0 }, { sp: 0, sq: 0, eb: 0 }]; renderGauges(); renderFxPanel(); save(); refreshTrays(); updatePct(); draw(); showInfo(); };
+  document.getElementById('clearBtn').onclick = () => { M.hiddenUnits.clear(); updateShowAllBtn(); M.tokens = []; M.sel = null; M.hp = {}; M.fx = []; M.preview = null; M.gauges = [{ sp: 0, sq: 0, eb: 0 }, { sp: 0, sq: 0, eb: 0 }]; renderGauges(); renderFxPanel(); save(); refreshTrays(); updatePct(); draw(); showInfo(); };
   updatePct();
   resize();
   renderGauges();
