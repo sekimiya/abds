@@ -2483,7 +2483,7 @@ const CardService = {
   _openDetailsIDB() {
     return new Promise((resolve, reject) => {
       if (this._detailsIDB) { resolve(this._detailsIDB); return; }
-      const req = indexedDB.open('abds-pwa-v1', 1);
+      const req = indexedDB.open('acds-pwa-v1', 1);
       req.onupgradeneeded = e => e.target.result.createObjectStore('details');
       req.onsuccess = e => { this._detailsIDB = e.target.result; resolve(this._detailsIDB); };
       req.onerror = e => reject(e.target.error);
