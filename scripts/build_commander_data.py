@@ -4,7 +4,7 @@
   python3 scripts/build_commander_data.py
 
 入力: commander/ocr/<カード番号>.json(仕様は docs/OCR_AC_LAYOUT.md)
-      commander/images/ の PARA 画像(パラレルはベースのデータをコピー)
+      commander/ocr/parallel/<番号>_p<N>.json(パラレル。ocr_data を省略するとベースのデータをコピー)
 出力: commander/data/card_index.json / card_details.json / version.json /
       link_index.json(ACにリンクは無いので空) / tactics_cards.json(同じく空)
 
@@ -198,32 +198,43 @@ def main():
     if not sources:
         sys.exit(f'{OCR_DIR} にOCRソースが無い')
     index, details, errors = [], {}, []
+    bases = {}
     for path in sources:
         card = json.load(open(path, encoding='utf-8'))
-        num = card['card_number']
+        bases[card['card_number']] = card
+
+    # パラレルは commander/ocr/parallel/<番号>_p<N>.json が正(画像名の規則には頼らない)。
+    # 画像だけ差し替えたパラレルは ocr_data を省略でき、その場合はベースのデータをコピーする
+    parallels = {}
+    for path in sorted(glob.glob(os.path.join(OCR_DIR, 'parallel', '*.json'))):
+        name = os.path.basename(path)
+        pc = json.load(open(path, encoding='utf-8'))
+        n = pc.get('card_number') or ''
+        m = re.match(r'^(.+)_p\d+$', n)
+        if not m or name != f'{n}.json':
+            errors.append(f'parallel/{name}: card_number {n!r} がファイル名と合わないか <番号>_p<N> の形でない')
+            continue
+        if m.group(1) not in bases:
+            errors.append(f'parallel/{name}: ベースのOCR {m.group(1)}.json が無い')
+            continue
+        if not pc.get('front_image') or not pc.get('back_image'):
+            errors.append(f'parallel/{name}: front_image/back_image が無い')
+            continue
+        parallels.setdefault(m.group(1), []).append(pc)
+
+    for num, card in bases.items():
         o = card['ocr_data']
         errors += validate(num, o)
-        entries = [(num, card['front_image'], card['back_image'])]
-        # パラレル: TEST_001CMD_duumy.webp -> TEST_001CMDPARA_duumy.webp
-        m = re.match(r'^(.*?)(_du+m+y\.webp)$', card['front_image'])
-        mb = re.match(r'^(.*?)b(_du+m+y\.webp)$', card['back_image'])
-        if m and mb:
-            pf = f'{m.group(1)}PARA{m.group(2)}'
-            pb = f'{mb.group(1)}PARAb{mb.group(2)}'
-            if os.path.exists(os.path.join(IMG_DIR, pf)) and os.path.exists(os.path.join(IMG_DIR, pb)):
-                entries.append((f'{num}_p1', pf, pb))
-        for n, front, back in entries:
-            # パラレルは券面を読んだ commander/ocr/parallel/<番号>.json があればそちらを使う
-            po = os.path.join(OCR_DIR, 'parallel', f'{n}.json')
-            if n != num and os.path.exists(po):
-                pc = json.load(open(po, encoding='utf-8'))
-                o_n = pc['ocr_data']
-                errors += validate(n, o_n)
-            else:
-                o_n = o
-            for f in (front, back):
-                if not os.path.exists(os.path.join(IMG_DIR, f)):
-                    errors.append(f'{n}: 画像 {f} が無い')
+        entries = [(num, card['front_image'], card['back_image'], o)]
+        for pc in parallels.get(num, []):
+            o_p = pc.get('ocr_data') or o
+            if pc.get('ocr_data'):
+                errors += validate(pc['card_number'], o_p)
+            entries.append((pc['card_number'], pc['front_image'], pc['back_image'], o_p))
+        for n, front, back, o_n in entries:
+            for img in (front, back):
+                if not os.path.exists(os.path.join(IMG_DIR, img)):
+                    errors.append(f'{n}: 画像 {img} が無い')
             index.append(index_entry(n, card, o_n, front, back))
             details[n] = {
                 'number': n,
@@ -235,6 +246,12 @@ def main():
                 'back': {'image_url': IMG_URL + back},
                 'ocr_data': to_app_ocr(o_n),
             }
+
+    # どのカードからも参照されない画像(OCRやパラレル定義の付け忘れ)も止める
+    used = {u.rsplit('/', 1)[-1] for c in index for u in (c['front_url'], c['back_url'])}
+    for img in sorted(os.listdir(IMG_DIR)):
+        if not img.startswith('.') and img not in used:
+            errors.append(f'画像 {img} がどのカードからも参照されていない(パラレルなら ocr/parallel/ に定義が要る)')
 
     if errors:
         print('検証エラー:')
