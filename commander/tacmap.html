@@ -147,6 +147,26 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
 #sheet .pv img { width: 30px; height: 30px; object-fit: cover; object-position: 50% 20%; border-radius: 4px; }
 #sheet .pv > div { min-width: 0; } #sheet .pv .pnm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #sheet .pv .pst { color: var(--muted); font-size: 10px; }
+/* ---------- PC(広い画面): 左にデッキ、中央に戦場、右に詳細を常に出す(ABの戦術マップと同じ) ---------- */
+body.desk #app { padding: 0 372px 0 340px; }
+body.desk #top, body.desk .tray, body.desk .tray-label, body.desk .gauges { max-width: 680px; }
+body.desk #deckBtn, body.desk #sheetClose { display: none; }
+body.desk #sheet { display: block !important; inset: 0 auto 0 0; width: 340px; background: none; z-index: 5; }
+body.desk #sheet .inner { position: absolute; inset: 0; max-height: none; max-width: none; border-radius: 0; border-right: 1px solid var(--line); padding: 10px 12px; }
+body.desk #info { display: block !important; left: auto !important; right: 0 !important; top: 0 !important; height: 100% !important; width: 372px !important;
+  border-radius: 0; border-width: 0 0 0 2px; border-style: solid; background: var(--bg); text-shadow: none; padding: 8px 12px 12px; line-height: 1.35; }
+body.desk #info .infotop { background: var(--bg); }
+body.desk #info .cardwrap { max-width: 180px; margin-left: auto; margin-right: auto; }
+body.desk #info .empty { color: var(--muted); font-size: 13px; line-height: 1.8; padding-top: 30vh; text-align: center; }
+body.desk .tc { height: 72px !important; }
+body.desk #sheet h3 { margin: 6px 0 3px; font-size: 12px; }
+body.desk #sheet select { font-size: 13px; padding: 3px 6px; }
+body.desk #sheet textarea { font-size: 12px; height: 36px; }
+body.desk #sheet .note { font-size: 10.5px; line-height: 1.35; margin: 3px 0; }
+body.desk #sheet .pv { grid-template-columns: 22px 1fr auto; gap: 5px; padding: 1px 3px; margin-top: 2px; font-size: 10.5px; line-height: 1.2; }
+body.desk #sheet .pv img { width: 22px; height: 22px; }
+body.desk #sheet .pv .pst { font-size: 9.5px; }
+body.desk #sheet .pv .tp { font-size: 9px; padding: 0 3px; }
 #howto { position: fixed; inset: 0; z-index: 60; display: none; background: rgba(0,0,0,.65); }
 #howto .inner { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92vw, 520px); max-height: 86%; overflow-y: auto;
   background: var(--panel); border-radius: 12px; padding: 14px 16px; font-size: 13px; line-height: 1.7; -webkit-user-select: text; user-select: text; }
@@ -418,6 +438,7 @@ let view = { w: 300, h: 336, cw: 300, ch: 336, ox: 0, oy: 0, dpr: 1 };
 // 拡大: 'all' = 全体、'left' = 自分と左の相手の側、'right' = 自分と右の相手の側
 const ZOOM_X = { left: [-0.02, 0.62], right: [0.38, 1.02] };
 function resize() {
+  applyLayout();
   if (M.zoom === 'pinch') M.zoom = 'all'; // 画面の大きさが変わったら、ピンチの拡大は元に戻す
   const mid = document.getElementById('mid');
   const maxW = Math.min(mid.clientWidth - 16, 560);
@@ -560,11 +581,13 @@ const hasFx = (side, slot, stat) => M.fx.some((f) => f.on !== false && f.buffs.s
 function isDefended(s) {
   return M.tokens.some((t) => { const u = unitOf(t.side, t.slot); return u && t.slot !== 'cmd' && u.ptype === '防衛' && (s.kind === 'ship' ? t.side === s.side : ownerOf(s.base) === t.side) && dist(t, s) <= 0.1; });
 }
-function perHit(t, u, tgt) {
-  if (!u.stats) return null; // コマンダーのATKはカードに無い(不明)
-  const raw = (u.stats ? u.stats.atk : 0) * P.DAMAGE_PER_ATK * fxMult(t.side, t.slot, 'atk');
+// noFx: 発動中の効果を掛けない値(効果時間中のダメージで「効果なし」と比べるため)
+function perHit(t, u, tgt, noFx) {
+  if (!u.stats) return null; // コマンダーのATKは入力しないと不明
+  const fm = (sd, sl, st) => (noFx ? 1 : fxMult(sd, sl, st));
+  const raw = u.stats.atk * P.DAMAGE_PER_ATK * fm(t.side, t.slot, 'atk');
   if (tgt.struct) return rd(raw * T.structMult(u.ptype, isDefended(tgt.s)));
-  return rd(raw * T.typeMult(t.slot === 'cmd' ? null : u.ptype, tgt.tok.slot === 'cmd' ? null : tgt.u.ptype) * fxMult(tgt.tok.side, tgt.tok.slot, 'guard'));
+  return rd(raw * T.typeMult(t.slot === 'cmd' ? null : u.ptype, tgt.tok.slot === 'cmd' ? null : tgt.u.ptype) * fm(tgt.tok.side, tgt.tok.slot, 'guard'));
 }
 // ロック先(推定の行動):
 //   殲滅とコマンダー = 攻め先の陣営のユニットが近くにいれば狙う。いなければ攻め先への拠点(自分のものでなければ)、自分の拠点なら相手の戦艦
@@ -607,7 +630,7 @@ function computeLocks() {
     const d = Math.max(0, dist(t, target.tok) - r);
     const per = perHit(t, u, target);
     const hp = target.struct ? (target.s.kind === 'ship' ? structHp(target.s) : null) : target.u.stats ? target.u.stats.hp : null;
-    out.push({ from: t, u, target, guard, per, hp, inRange: d <= u.reach, dist: d, hits: hp && per ? Math.ceil(hp / per) : null,
+    out.push({ from: t, u, target, guard, per, perNoFx: perHit(t, u, target, true), hp, inRange: d <= u.reach, dist: d, hits: hp && per ? Math.ceil(hp / per) : null,
       label: target.struct ? (target.s.kind === 'ship' ? SIDE_NAME[target.s.side] + 'の戦艦' : target.s.label) : target.u.msName,
       adv: target.struct || cmd || target.tok.slot === 'cmd' ? 1 : T.typeMult(u.ptype, target.u.ptype) });
   }
@@ -1160,10 +1183,31 @@ function renderFx() {
   if (pv.desc) lines.push(`<span class="muted">${esc(pv.desc)}</span>`);
   }
   const SN = { atk: '攻撃力', speed: '移動速度', guard: '被ダメージ', sp: 'SP威力', taunt: '誘導', stealth: '隠密' };
+  // 効果時間中に通常攻撃で与えるダメージ(今のロック先へ、攻撃間隔ごとに1発)。そのユニットにかかっている効果すべて込みと、効果なしの差
+  const windowDmg = (sd, sl, dur) => {
+    const lk = M.locks.find((l) => l.from.side === sd && l.from.slot === sl && l.target && l.per != null && !l.target.capture);
+    if (!lk) return null;
+    const n = Math.max(1, Math.floor(dur / P.ATTACK_INTERVAL));
+    return { lk, n, total: lk.per * n, base: lk.perNoFx * n };
+  };
+  const cut = (n) => (n.length > 8 ? n.slice(0, 7) + '…' : n);
   for (const f of fxs) {
     const on = f.on !== false, ou = unitOf(f.side, f.slot);
     const eff = Array.from(new Set(f.buffs.map((b) => (b.stat === 'taunt' || b.stat === 'stealth' ? SN[b.stat] : `${SN[b.stat] || b.stat}x${b.mult.toFixed(2)}`)))).join(' ');
-    lines.push(`<span style="opacity:${on ? 1 : 0.55}"><button data-tg="${esc(f.id)}" style="padding:0 6px;font-size:10px;${on ? 'border-color:#68efbd;color:#68efbd' : ''}">発動中 ${on ? 'ON' : 'OFF'}</button> <b>${esc(f.name)}</b> <span class="muted">${esc(ou.msName)} / ${f.dur}秒</span> ${eff} <button data-rm="${esc(f.id)}" style="padding:0 6px;font-size:10px">消す</button></span>`);
+    const wins = [];
+    if (on) {
+      const seen = new Set();
+      for (const b of f.buffs) {
+        const k = b.side + ':' + b.slot;
+        if (seen.has(k) || !(b.stat === 'atk' || b.stat === 'guard')) continue;
+        seen.add(k);
+        const wd = windowDmg(b.side, b.slot, f.dur);
+        const bu = unitOf(b.side, b.slot);
+        if (wd && bu && wd.total !== wd.base) wins.push(`${esc(cut(bu.msName))} → ${f.dur}秒で${esc(cut(wd.lk.label))}へ約${wd.n}発 <b>${wd.total}</b>(${wd.total > wd.base ? '+' : ''}${wd.total - wd.base})`);
+      }
+    }
+    lines.push(`<span style="opacity:${on ? 1 : 0.55}"><button data-tg="${esc(f.id)}" style="padding:0 6px;font-size:10px;${on ? 'border-color:#68efbd;color:#68efbd' : ''}">発動中 ${on ? 'ON' : 'OFF'}</button> <b>${esc(f.name)}</b> <span class="muted">${esc(ou.msName)} / ${f.dur}秒</span> ${eff} <button data-rm="${esc(f.id)}" style="padding:0 6px;font-size:10px">消す</button></span>`
+      + (wins.length ? `<br><span style="color:#cfe8ff">${wins.join(' / ')}</span>` : ''));
   }
   el.innerHTML = (pv ? '<button class="x">閉じる</button>' : '') + lines.map((l) => `<div>${l}</div>`).join('');
   el.style.display = 'block';
@@ -1233,7 +1277,26 @@ function openCalc() {
 document.getElementById('calcSheet').addEventListener('pointerdown', (e) => { if (e.target.id === 'calcSheet') e.currentTarget.style.display = 'none'; });
 
 // ================= 詳細 =================
-function hideInfo() { const el = document.getElementById('info'); el.style.display = 'none'; }
+function hideInfo() {
+  const el = document.getElementById('info');
+  if (isDesk()) {
+    // PCでは右の欄を常に出しておき、選んでいないときは案内を出す
+    el.className = ''; el.style.borderColor = '';
+    el.innerHTML = '<div class="empty">ユニットや手札のカードを<br>クリックすると、ここに詳細が出ます。<br><br>ドラッグで配置・移動、戦場の外へ出すと手札に戻ります。<br>右クリックで発動メニュー。<br>拠点をクリックで占拠した陣営、戦艦はドラッグで耐久。</div>';
+    el.style.display = 'block';
+    return;
+  }
+  el.style.display = 'none';
+}
+// PCの広い画面では3列の配置にする(幅1100px以上かつ高さ600px以上)
+const DESK_MQ = window.matchMedia('(min-width: 1100px) and (min-height: 600px)');
+const isDesk = () => DESK_MQ.matches;
+function applyLayout() {
+  const was = document.body.classList.contains('desk');
+  document.body.classList.toggle('desk', isDesk());
+  if (isDesk()) { if (M.built.some(Boolean)) openSheet(); }
+  else if (was) closeSheet();
+}
 const toIntSafe = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : 0; };
 const bar = (label, v, max, col) => `<div class="bar"><span style="color:${col}">${label}</span><span class="g"><i style="width:${Math.min(100, v / max * 100)}%;background:${col}"></i></span><b>${v}</b></div>`;
 function showInfo() {
@@ -1304,10 +1367,12 @@ function showInfo() {
   const onRight = t ? X(t.x) - view.ox < view.cw / 2 : side !== 0 ? side === 1 : true;
   el.className = onRight ? 'right' : 'left';
   el.style.borderColor = SIDE_COL[side];
-  const r = canvas.getBoundingClientRect();
-  const w = Math.min(r.width * 0.5, 280);
-  el.style.width = w + 'px'; el.style.top = r.top + 'px'; el.style.height = r.height + 'px';
-  el.style.left = (onRight ? r.right - w : r.left) + 'px';
+  if (!isDesk()) {
+    const r = canvas.getBoundingClientRect();
+    const w = Math.min(r.width * 0.5, 280);
+    el.style.width = w + 'px'; el.style.top = r.top + 'px'; el.style.height = r.height + 'px';
+    el.style.left = (onRight ? r.right - w : r.left) + 'px';
+  }
   el.style.display = 'block';
   el.querySelectorAll('[data-aim]').forEach((b) => { b.onclick = () => { t.aim = +b.dataset.aim; save(); draw(); showInfo(); }; });
   el.querySelectorAll('[data-guard]').forEach((b) => { b.onclick = () => { t.guard = b.dataset.guard; save(); draw(); showInfo(); }; });
@@ -1316,7 +1381,7 @@ function showInfo() {
   el.querySelectorAll('[data-cs]').forEach((inp) => { inp.onchange = () => {
     const v = parseInt(inp.value, 10);
     M.cmdStats[side] = { ...(M.cmdStats[side] || {}), [inp.dataset.cs]: Number.isFinite(v) && v > 0 ? v : undefined };
-    applyCmdStats(side); save(); draw(); showInfo();
+    applyCmdStats(side); save(); draw(); showInfo(); if (isDesk()) refreshSheetPreview();
   }; });
 }
 function dmgHtml(u) {
@@ -1366,7 +1431,7 @@ function openSheet() {
     setDeck(s, { src: 'code', code: ta.value.trim(), cards: d.cards, cmd: d.cmd });
     afterDeckChange();
   }; });
-  document.getElementById('cbSel').onchange = (e) => { M.colorBonus = +e.target.value; rebuildAll(); afterDeckChange(); openSheet(); };
+  document.getElementById('cbSel').onchange = (e) => { M.colorBonus = +e.target.value; rebuildAll(); afterDeckChange(); if (!isDesk()) openSheet(); };
 }
 // デッキの中身(ABの戦術マップと同じ形): コマンダーと、ユニットごとに MS / PL・ATK・HP・タイプ・コスト
 function deckPreview(side) {
@@ -1378,8 +1443,15 @@ function deckPreview(side) {
   for (const u of b.units) out.push(row(IMG(u.msNumber), `${esc(u.msName)} / ${esc(u.plName)}`, `ATK${u.stats.atk} HP${u.stats.hp} ${esc(u.msCategory)}${u.colorMatch.ms || u.colorMatch.pl ? ' 色一致' : ''}`, `<span class="tp tp-${u.ptype}">${u.ptype}</span><div class="pst" style="text-align:right">コスト${u.cost}</div>`));
   return out.join('');
 }
-function closeSheet() { document.getElementById('sheet').style.display = 'none'; }
-function afterDeckChange() { M.preview = null; save(); buildTrays(); draw(); showInfo(); renderFx(); }
+function closeSheet() { if (isDesk()) return; document.getElementById('sheet').style.display = 'none'; }
+function afterDeckChange() { M.preview = null; save(); buildTrays(); draw(); showInfo(); renderFx(); if (isDesk()) refreshSheetPreview(); }
+// PCでは左の欄を常に出しているので、デッキの中身の一覧だけ作り直す(選択欄の状態は保つ)
+function refreshSheetPreview() {
+  const inner = document.getElementById('sheetInner');
+  const pos = inner.scrollTop;
+  openSheet();
+  inner.scrollTop = pos;
+}
 document.getElementById('sheet').addEventListener('pointerdown', (e) => { if (e.target.id === 'sheet') closeSheet(); });
 
 // ================= 起動 =================
