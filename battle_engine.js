@@ -44,14 +44,15 @@
     // 半数が戦艦撃破・半数が時間切れになる
     DAMAGE_PER_ATK: 0.18,     // ユニットの攻撃力はMS+PLの合算(近距離1300前後もある)
     CRIT_RATE: 0.1,           // 仮
-    CRIT_MULT: 2.0,           // プレイヤーのまとめ(おもちゃズ 2022)。以前は wiki「約1.5倍」
+    CRIT_MULT: 1.5,           // 対戦動画で実測(戦術技 203 → CRITICAL 304 = 1.5倍、2026-12-01)。戦術技にも出る
     SP_DAMAGE_PER_POWER: 0.06, // 威力3700で約220(仮)
     SP_AREA_RADIUS: 0.12,     // 仮
 
     // 下の4つはプレイヤーのまとめ(おもちゃズ 2022、出どころは個人の検証ツイート)。2026-12-01 に反映
     TYPE_ADV: 2.0,            // 有利(殲滅→防衛、防衛→制圧)
     TYPE_DISADV: 0.7,         // 不利(防衛→殲滅。制圧→防衛も同じとみなす)
-    STRUCT_DAMAGE: 0.25,      // ユニット→拠点/戦艦の基本倍率(仮)
+    STRUCT_DAMAGE: 0.25,      // 通常攻撃→拠点/戦艦の基本倍率(仮。動画では攻撃した機体を特定できず未確定)
+    SP_STRUCT_DAMAGE: 0.7,    // 戦術技→拠点/戦艦(対戦動画で実測 0.67〜0.70。2026-12-01)。制圧の有利(SUPPRESS_STRUCT)は掛けない
     SUPPRESS_STRUCT: 1.3,     // 制圧→拠点/戦艦(相性表で有利)
     DEFENDED_STRUCT: 0.2,     // 防衛中の拠点/戦艦への被ダメージ(1/5)
     DEFEND_RADIUS: 0.15,      // この距離に防衛ユニットがいれば「防衛中」
@@ -1175,10 +1176,10 @@
     let dmg = raw;
     let crit = false;
     if (!opt.raw) {
-      if (!opt.sp && state.rng() < P.CRIT_RATE) { dmg *= P.CRIT_MULT; crit = true; }
+      if (state.rng() < P.CRIT_RATE) { dmg *= P.CRIT_MULT; crit = true; } // 戦術技にもクリティカルが出る(動画で確認)
       if (tgt.isStruct) {
-        dmg *= P.STRUCT_DAMAGE * statMult(att, 'struct') * timedMult(state.sides[tgt.side].structGuard);
-        if (att.def.ptype === '制圧') dmg *= P.SUPPRESS_STRUCT;
+        dmg *= (opt.sp ? P.SP_STRUCT_DAMAGE : P.STRUCT_DAMAGE) * statMult(att, 'struct') * timedMult(state.sides[tgt.side].structGuard);
+        if (att.def.ptype === '制圧' && !opt.sp) dmg *= P.SUPPRESS_STRUCT;
         if (isDefended(state, tgt)) dmg *= P.DEFENDED_STRUCT;
       } else {
         if (TYPE_ADVANTAGE[att.def.ptype] === tgt.def.ptype) dmg *= P.TYPE_ADV;

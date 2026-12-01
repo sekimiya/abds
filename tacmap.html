@@ -427,7 +427,7 @@ body.desk canvas#field { cursor: default; }
 
 <div id="rotateHint">戦場が縦長なので、スマホは縦向きで使ってください。</div>
 
-<script src="./battle_engine.js?v=20261201c"></script>
+<script src="./battle_engine.js?v=20261201d"></script>
 <script src="./battle_common.js?v=20261201c"></script>
 <script>
 'use strict';
@@ -831,6 +831,8 @@ function typeMult(attType, tgtType) {
   return 1;
 }
 const structMult = (attType, defended) => P.STRUCT_DAMAGE * (attType === '制圧' ? P.SUPPRESS_STRUCT : 1) * (defended ? P.DEFENDED_STRUCT : 1);
+// 戦術技(EB/SQUAD/UNITED含む)→拠点/戦艦。対戦動画の実測で約0.7倍。制圧の有利は掛からない
+const spStructMult = (defended) => P.SP_STRUCT_DAMAGE * (defended ? P.DEFENDED_STRUCT : 1);
 const weaponRaw = (u, w) => u.stats[w.kind] * P.DAMAGE_PER_ATK;
 // 交戦で主に使う武器(攻撃力の高い方)。バトルシミュの engageReach と同じ選び方
 const mainAttack = (u) => u.weapons.reduce((a, w) => (u.stats[w.kind] > u.stats[a.kind] ? w : a), u.weapons[0]);
@@ -1027,16 +1029,16 @@ function gaugeNote(side, u, id) {
 // 1サイクル = ロックしている全員が通常攻撃を1発ずつ当てる間(攻撃間隔 ATTACK_INTERVAL 秒)。射程内のユニットだけで数え、
 // 射程外のユニットが届いた場合と、戦術技を1回ずつ先に撃った場合も出す。数値はすべて推定
 // 戦術技/MSアビリティの攻撃を今のロック先に1回当てたときのダメージ(届かない、拠点/戦艦に当たらない技なら0)
-function hitOn(lk, raw) {
+function hitOn(lk, raw, sp) {
   const u = lk.def, f = lk.from, t = lk.target;
-  if (lk.struct) return rd(raw * structMult(u.ptype, lk.defended) * fxMult(f.side, f.slot, 'struct') * structGuard(t.side));
+  if (lk.struct) return rd(raw * (sp ? spStructMult(lk.defended) : structMult(u.ptype, lk.defended)) * fxMult(f.side, f.slot, 'struct') * structGuard(t.side));
   const tu = unitOf(t.side, t.slot);
   return rd(raw * typeMult(u.ptype, tu.ptype) * fxMult(t.side, t.slot, 'guard'));
 }
 function spHitOn(lk) {
   const u = lk.def, sp = u.sp;
   if (!sp || lk.dist > sp.reach || (lk.struct && !skillHitsStructs(u, 'SP'))) return 0;
-  return hitOn(lk, sp.power * P.SP_DAMAGE_PER_POWER * fxMult(lk.from.side, lk.from.slot, 'sp'));
+  return hitOn(lk, sp.power * P.SP_DAMAGE_PER_POWER * fxMult(lk.from.side, lk.from.slot, 'sp'), true);
 }
 function abHitOn(lk) {
   const u = lk.def, ab = u.ability;
@@ -1445,7 +1447,7 @@ function activateSkill(t, id, quiet) {
   const lk = M.locks.find((l) => l.from === t);
   const dist = (a) => Math.hypot(a.x - me.x, a.y - me.y) - (a.radius || 0);
   const vsUnit = (raw, e) => raw * typeMult(u.ptype, e.def.ptype) * fxMult(e.side, e.tok.slot, 'guard');
-  const vsStruct = (raw, s) => raw * structMult(u.ptype, E.isDefended(st, s)) * fxMult(t.side, t.slot, 'struct') * structGuard(s.side);
+  const vsStruct = (raw, s, sp) => raw * (sp ? spStructMult(E.isDefended(st, s)) : structMult(u.ptype, E.isDefended(st, s))) * fxMult(t.side, t.slot, 'struct') * structGuard(s.side);
   const hitOf = (x, per) => ({ x: x.x, y: x.y, r: x.isStruct ? X(x.radius) * 1.1 : tokenR(), per: rd(per), struct: !!x.isStruct,
     label: x.isStruct ? (x.side === 0 ? '自分の' : '相手の') + x.label : x.def.msName });
   const def = id === 'normal' ? { name: '通常攻撃', actions: [], dur: P.DEFAULT_EFFECT_TIME } : skillDef(u, id);
@@ -1464,7 +1466,7 @@ function activateSkill(t, id, quiet) {
     const raw = src.power * P.SP_DAMAGE_PER_POWER * fxMult(t.side, t.slot, 'sp');
     const shape = src.shape || u.sp.shape || 'single';
     const targets = skillTargets(laneSt, me, lk, reach, shape, skillHitsStructs(u, id));
-    hits = targets.map((x) => hitOf(x, x.isStruct ? vsStruct(raw, x) : vsUnit(raw, x)));
+    hits = targets.map((x) => hitOf(x, x.isStruct ? vsStruct(raw, x, true) : vsUnit(raw, x)));
     hits.raw = targets;
   } else if (id === 'AB') {
     const ab = u.ability;
@@ -2304,18 +2306,18 @@ function damageHtml(u) {
     rows.push([`${w.slot === 'sub' ? 'サブ' : 'メイン'}(${w.kind === 'ranged' ? '遠' : '近'})`, `rgb(${WEAPON_COL[w.slot] || WEAPON_COL.main})`, raw]);
   }
   // 4つ目 = ユニットにだけ当たる技(効果文が「敵ユニットに」)。対拠点は「-」
-  if (u.sp) rows.push(['戦術技', MODE_COL.SP, u.sp.power * P.SP_DAMAGE_PER_POWER, !skillHitsStructs(u, 'SP')]);
-  if (u.sp && u.sp.eb) rows.push(['EB', MODE_COL.EB, u.sp.eb.power * P.SP_DAMAGE_PER_POWER, !skillHitsStructs(u, 'EB')]);
-  if (u.sp && u.sp.squad) rows.push(['SQUAD SP', MODE_COL.SQ, u.sp.squad.power * P.SP_DAMAGE_PER_POWER, !skillHitsStructs(u, 'SQ')]);
-  if (u.sp && u.sp.united) rows.push(['UNITED SP', MODE_COL.UT, u.sp.united.power * P.SP_DAMAGE_PER_POWER, !skillHitsStructs(u, 'UT')]);
+  if (u.sp) rows.push(['戦術技', MODE_COL.SP, u.sp.power * P.SP_DAMAGE_PER_POWER, !skillHitsStructs(u, 'SP'), true]);
+  if (u.sp && u.sp.eb) rows.push(['EB', MODE_COL.EB, u.sp.eb.power * P.SP_DAMAGE_PER_POWER, !skillHitsStructs(u, 'EB'), true]);
+  if (u.sp && u.sp.squad) rows.push(['SQUAD SP', MODE_COL.SQ, u.sp.squad.power * P.SP_DAMAGE_PER_POWER, !skillHitsStructs(u, 'SQ'), true]);
+  if (u.sp && u.sp.united) rows.push(['UNITED SP', MODE_COL.UT, u.sp.united.power * P.SP_DAMAGE_PER_POWER, !skillHitsStructs(u, 'UT'), true]);
   // MSアビリティの攻撃(バトルシミュと同じ: 攻撃力の高い方 x DAMAGE_PER_ATK x 1.5)。「ロックオン中の敵に」なら拠点/戦艦にも当たる
   if (u.ability && u.ability.damage) rows.push(['MSアビリティ', MODE_COL.AB, abilityRaw(u), !skillHitsStructs(u, 'AB')]);
   const adv = TYPE_ADV_OF[u.ptype], weak = Object.keys(TYPE_ADV_OF).find((k) => TYPE_ADV_OF[k] === u.ptype);
   const t = tm(u.ptype);
   return '<div class="dmg"><div class="dh"><span>1発のダメージ(推定)</span><span>対ユニット</span><span>対拠点</span></div>'
-    + rows.map(([l, c, raw, unitOnly]) => `<div><span style="color:${c}">${l}</span><span><b>${rd(raw)}</b>`
-      + `${adv ? `<i class="up">${rd(raw * t.adv)}</i>` : ''}${weak ? `<i class="dn">${rd(raw * t.dis)}</i>` : ''}</span><span><b>${unitOnly ? '-' : rd(raw * sm)}</b></span></div>`).join('')
-    + `<div class="dn2">${adv ? `<i class="up">黄</i>=対${adv}(有利) ` : ''}${weak ? `<i class="dn">灰</i>=対${weak}(不利) ` : ''}${u.ptype === '制圧' ? '制圧は拠点に有利 ' : ''}拠点は防衛ユニットが守っていると${P.DEFENDED_STRUCT}倍</div></div>`;
+    + rows.map(([l, c, raw, unitOnly, isSp]) => `<div><span style="color:${c}">${l}</span><span><b>${rd(raw)}</b>`
+      + `${adv ? `<i class="up">${rd(raw * t.adv)}</i>` : ''}${weak ? `<i class="dn">${rd(raw * t.dis)}</i>` : ''}</span><span><b>${unitOnly ? '-' : rd(raw * (isSp ? spStructMult(false) : sm))}</b></span></div>`).join('')
+    + `<div class="dn2">${adv ? `<i class="up">黄</i>=対${adv}(有利) ` : ''}${weak ? `<i class="dn">灰</i>=対${weak}(不利) ` : ''}${u.ptype === '制圧' ? '制圧は拠点に有利(通常攻撃) ' : ''}対拠点: 戦術技は${P.SP_STRUCT_DAMAGE}倍(動画で実測)、通常攻撃は推定。防衛ユニットが守っていると${P.DEFENDED_STRUCT}倍</div></div>`;
 }
 
 function rangesHtml(u) {
