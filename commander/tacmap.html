@@ -148,15 +148,19 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
 #sheet .pv > div { min-width: 0; } #sheet .pv .pnm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #sheet .pv .pst { color: var(--muted); font-size: 10px; }
 /* ---------- PC(広い画面): 左にデッキ、中央に戦場、右に詳細を常に出す(ABの戦術マップと同じ) ---------- */
-body.desk #app { padding: 0 372px 0 340px; }
+body.desk #app { padding: 0 240px 0 340px; }
 body.desk #top, body.desk .tray, body.desk .tray-label, body.desk .gauges { max-width: 680px; }
 body.desk #deckBtn, body.desk #sheetClose { display: none; }
 body.desk #sheet { display: block !important; inset: 0 auto 0 0; width: 340px; background: none; z-index: 5; }
 body.desk #sheet .inner { position: absolute; inset: 0; max-height: none; max-width: none; border-radius: 0; border-right: 1px solid var(--line); padding: 10px 12px; }
-body.desk #info { display: block !important; left: auto !important; right: 0 !important; top: 0 !important; height: 100% !important; width: 372px !important;
+body.desk #info { display: block !important; left: auto !important; right: 0 !important; top: 0 !important; height: 100% !important; width: 240px !important;
   border-radius: 0; border-width: 0 0 0 2px; border-style: solid; background: var(--bg); text-shadow: none; padding: 8px 12px 12px; line-height: 1.35; }
 body.desk #info .infotop { background: var(--bg); }
-body.desk #info .cardwrap { max-width: 180px; margin-left: auto; margin-right: auto; }
+body.desk #info .cardwrap { max-width: none; margin-left: 0; margin-right: 0; }
+/* 右の欄はカードの幅まで詰める(240px)。文字と表は少し小さくする */
+body.desk #info { font-size: 11px; padding-left: 10px !important; padding-right: 10px !important; }
+body.desk #info .dmg { font-size: 9.5px; }
+body.desk #info .dmg b { font-size: 10px; }
 body.desk #info .empty { color: var(--muted); font-size: 13px; line-height: 1.8; padding-top: 30vh; text-align: center; }
 body.desk .tc { height: 72px !important; }
 body.desk #sheet h3 { margin: 6px 0 3px; font-size: 12px; }
