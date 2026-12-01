@@ -110,12 +110,16 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
   padding: 5px 7px; font-size: 10.5px; line-height: 1.45; background: rgba(8,12,18,.9); border: 1px solid #2b3a4a; border-radius: 8px; }
 #fxPanel .x { float: right; padding: 2px 8px; font-size: 11px; margin-left: 4px; }
 /* 発動中の効果をしまったときの、戦場の右端の光る帯(タップで開く) */
-#fxStrip { position: absolute; right: 0; top: 50%; transform: translateY(-50%); z-index: 5; display: none; width: 14px; height: 42%; min-height: 90px;
+#fxStrip { position: absolute; right: 0; top: 30%; z-index: 5; display: none; width: 14px; height: 40%; min-height: 60px;
   padding: 0; border: none; border-radius: 8px 0 0 8px; cursor: pointer;
   background: linear-gradient(180deg, rgba(201,166,255,.15), rgba(201,166,255,.85) 30%, rgba(104,239,189,.85) 70%, rgba(104,239,189,.15));
   box-shadow: 0 0 10px rgba(201,166,255,.75), 0 0 22px rgba(104,239,189,.45); animation: fxGlow 2.2s ease-in-out infinite; }
 #fxStrip b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 10px; color: #071016; font-weight: 800; writing-mode: vertical-rl; text-orientation: upright; letter-spacing: 0; }
 #fxStrip::before { content: ''; position: absolute; inset: -8px -2px -8px -14px; } /* 細いので当たり判定を広げる */
+#fxStrip.left { right: auto; left: 0; border-radius: 0 8px 8px 0; }
+#fxStrip.left::before { inset: -8px -14px -8px -2px; }
+#fxPanel { touch-action: pan-y; } /* 縦はスクロール、横はフリックでしまう */
+#fxPanel.flick { transition: none; } #fxPanel.snap { transition: transform .18s ease-out, opacity .18s ease-out; }
 @keyframes fxGlow { 0%, 100% { opacity: .7; box-shadow: 0 0 8px rgba(201,166,255,.6), 0 0 16px rgba(104,239,189,.3); } 50% { opacity: 1; box-shadow: 0 0 14px rgba(201,166,255,.95), 0 0 28px rgba(104,239,189,.6); } }
 @media (prefers-reduced-motion: reduce) { #fxStrip { animation: none; } }
 #fxPanel .fh { font-size: 12px; }
@@ -399,7 +403,7 @@ body.desk canvas#field { cursor: default; }
     <li>ロックの矢印の途中の数字は、狙っている相手への1発のダメージ(推定)です。黄色は相性有利、灰色は不利。詳細の上部にも武器ごと・戦術技の対ユニット/対拠点ダメージ、ロックの欄に撃破まで何発かが出ます。</li>
     <li>戦場のユニットを<b>長押し</b>(PCは右クリック)するとメニューが出ます。「詳細を見る」のほか、通常攻撃・戦術技(EB/SQUAD SP/UNITED SP)・MSアビリティ・PLスキルを<b>発動</b>できます。射程と当たる相手、1発のダメージ(推定)が戦場に出ます。拠点の耐久は減らないので、必要なら自分でドラッグして減らしてください。</li>
     <li>誘導(ターゲットを自身に集める)や隠密(ロックオンされない)のスキルを発動すると、ロック先が選び直されます。</li>
-    <li>発動した効果には「発動中 ON/OFF」があり、下の欄かユニットのメニューで切り替えられます。OFFにするとダメージとロックに掛かりません。下の欄は<b>しまう</b>で戦場の右端の光る帯にでき、帯をタップすると開きます。</li>
+    <li>発動した効果には「発動中 ON/OFF」があり、下の欄かユニットのメニューで切り替えられます。OFFにするとダメージとロックに掛かりません。下の欄は<b>しまう</b>か<b>左右にフリック</b>で、戦場の端の光る帯にできます(欄があった高さに、フリックした向きの端に出ます)。帯をタップすると開きます。</li>
     <li>攻撃力アップなどの効果はユニットに紫の点線(弱体は灰色)が付き、ロックのダメージにも掛かります。下の欄に、効果時間中に通常攻撃で与えるダメージの合計(効果なしとの差)が出ます。「消す」で効果を外します。</li>
     <li>ユニットの右上の<b>左/右</b>は所属コートです。ロックは同じコートの敵ユニットにだけ向きます。置いた位置で決まり、詳細の「所属コート」で切り替えられます(切り替えると黄色)。</li>
   </ul>
@@ -1503,13 +1507,61 @@ function windowDamage(side, slot, dur) {
 }
 
 // 戦場の下に出す結果の欄
-// 発動中の効果の欄は「しまう」で戦場の右端の光る帯にでき、帯をタップすると開く(しまったかどうかは保存する)
-M.fxStowed = (() => { try { return localStorage.getItem(STORE + '_fxStowed') === '1'; } catch { return false; } })();
-function setFxStowed(on) {
+// 発動中の効果の欄は「しまう」か左右フリックで、戦場の端の光る帯にでき、帯をタップすると開く。
+// 帯は欄があった高さに、フリックした向きの端に出る(「しまう」は右端)。しまったかどうか・帯の位置は保存する
+const FX_KEY = STORE + '_fxStowed';
+(() => {
+  let v = null;
+  try { v = JSON.parse(localStorage.getItem(FX_KEY) || 'null'); } catch { v = null; }
+  if (v === 1 || v === true) v = { on: true }; // 以前の保存形式('1')
+  M.fxStowed = !!(v && v.on);
+  M.fxStrip = { side: v && v.side === 'left' ? 'left' : 'right', top: v && Number.isFinite(v.top) ? v.top : null, h: v && Number.isFinite(v.h) ? v.h : null };
+})();
+function setFxStowed(on, side) {
   M.fxStowed = on;
-  try { localStorage.setItem(STORE + '_fxStowed', on ? '1' : '0'); } catch { /* プライベートモードなど */ }
+  if (on) {
+    // 欄があった高さ(戦場に対する割合)を覚えて、帯をそこに出す
+    const el = document.getElementById('fxPanel'), wrap = document.getElementById('fieldWrap');
+    if (el.style.display !== 'none') {
+      const r = el.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+      if (w.height > 0 && r.height > 0) M.fxStrip = { side: side || 'right', top: (r.top - w.top) / w.height, h: r.height / w.height };
+    } else if (side) M.fxStrip.side = side;
+  }
+  try { localStorage.setItem(FX_KEY, JSON.stringify({ on, ...M.fxStrip })); } catch { /* プライベートモードなど */ }
   renderFxPanel();
 }
+// 欄を左右にフリック(または一定以上ドラッグ)するとしまう。ボタンのタップや縦スクロールはそのまま
+(() => {
+  const el = document.getElementById('fxPanel');
+  let g = null;
+  el.addEventListener('pointerdown', (e) => { g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), dx: 0, active: false }; });
+  el.addEventListener('pointermove', (e) => {
+    if (!g || e.pointerId !== g.id) return;
+    const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+    if (!g.active) {
+      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      g.active = true; el.classList.add('flick'); el.classList.remove('snap');
+      try { el.setPointerCapture(e.pointerId); } catch { /* 古いブラウザ */ }
+    }
+    g.dx = dx;
+    el.style.transform = `translateX(${dx}px)`; el.style.opacity = String(Math.max(0.25, 1 - Math.abs(dx) / 260));
+  });
+  const end = (e) => {
+    if (!g || e.pointerId !== g.id) return;
+    const { dx, active, t0 } = g; g = null;
+    if (!active) return;
+    el.classList.remove('flick');
+    const v = Math.abs(dx) / Math.max(1, performance.now() - t0); // px/ms
+    if (Math.abs(dx) > 70 || v > 0.6) {
+      el.style.transform = ''; el.style.opacity = '';
+      setFxStowed(true, dx > 0 ? 'right' : 'left');
+    } else {
+      el.classList.add('snap'); el.style.transform = ''; el.style.opacity = '';
+    }
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+})();
 function renderFxPanel() {
   const el = document.getElementById('fxPanel');
   const strip = document.getElementById('fxStrip');
@@ -1518,6 +1570,11 @@ function renderFxPanel() {
   if (M.fxStowed) {
     const n = M.fx.filter((f) => f.on !== false).length;
     el.style.display = 'none'; strip.style.display = 'block';
+    strip.classList.toggle('left', M.fxStrip.side === 'left');
+    // 欄があった高さに出す(戦場からはみ出さないように)
+    const h = M.fxStrip.h != null ? Math.min(0.6, Math.max(0.12, M.fxStrip.h)) : 0.4;
+    const top = M.fxStrip.top != null ? Math.min(1 - h, Math.max(0, M.fxStrip.top)) : 0.3;
+    strip.style.top = top * 100 + '%'; strip.style.height = h * 100 + '%';
     strip.querySelector('b').textContent = n ? 'バフ' + n : '結果';
     strip.onclick = () => setFxStowed(false);
     return;
@@ -1554,7 +1611,7 @@ function renderFxPanel() {
     const on = f.on !== false;
     lines.push(`<div class="fx${on ? '' : ' off'}"><button data-fx="${esc(f.id)}">消す</button><button data-tg="${esc(f.id)}" class="${on ? 'on' : ''}">発動中 ${on ? 'ON' : 'OFF'}</button><span class="tag">${f.dur}秒</span> <b>${esc(short(f.name))}</b> ${on ? parts.join(' / ') : '<span class="muted">(OFF: ダメージとロックに掛けていません)</span>'}</div>`);
   }
-  el.innerHTML = `<button class="x" data-close="1">閉じる</button><button class="x" data-stow="1" title="右端の帯にしまう">しまう</button>` + lines.join('');
+  el.innerHTML = `<button class="x" data-close="1">閉じる</button><button class="x" data-stow="1" title="右端の帯にしまう(左右にフリックしてもしまえます)">しまう</button>` + lines.join('');
   el.style.display = 'block';
   el.querySelector('[data-stow]').onclick = () => setFxStowed(true);
   el.querySelector('[data-close]').onclick = () => { M.preview = null; if (!M.fx.length) el.style.display = 'none'; else renderFxPanel(); draw(); };
