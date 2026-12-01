@@ -1567,6 +1567,10 @@ body.hide-set-stat-bars .unit-stats{display:none}
 .ac-band.off{background:rgba(40,40,40,0.55);color:#999}
 .ac-band.color{border:1px solid rgba(20,20,20,0.9);box-sizing:border-box}
 .ac-band.color.on{border-color:color-mix(in srgb,var(--band) 65%,#000);background:color-mix(in srgb,var(--band) 55%,transparent);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,0.6);box-shadow:0 0 6px var(--band)}
+/* html2canvas は color-mix() を読めず撮影ごと失敗するので、撮影中だけ単色に置き換える */
+body.ac-capturing .ac-trait-band.hit{background:var(--band)}
+body.ac-capturing .ac-band.color.on{border-color:var(--band);background:var(--band)}
+body.ac-capturing .ac-cmd-name{background:none;color:#eee}
 .ac-band.color{display:flex;align-items:center;justify-content:center;min-height:calc(1.45em * 1.5);font-size:0.72rem;letter-spacing:0.05em}
 .card-slot.ac-glow,.overview-thumb.ac-glow{border-color:var(--ac-glow)!important;box-shadow:0 0 8px var(--ac-glow)}
 /* ===== AC: カラー・特徴 / コマンダーパネル ===== */
@@ -3228,7 +3232,6 @@ const DeckManager = {
       'TEST-029','TEST-030','TEST-031','TEST-032','TEST-033',
       '', '', 'TEST-003'
     ]);
-    CmdPicker.renderButton(); CmdPicker.updateColorBuff();
   },
 
   showLoadModal() {
@@ -7528,10 +7531,13 @@ async function imgToDataUrl(img) {
 
 async function captureFullPage() {
   closeHeaderMenu(); // close menu before capture
+  // AC版にRECボタンは無く、スマホ版からの #<コード>&rec でだけ呼ばれる(ボタンが無くても撮れるように)
   const btn = document.getElementById('recBtn');
-  if (btn.classList.contains('capturing')) return;
-  btn.classList.add('capturing');
-  document.getElementById('recBtnLabel').textContent = '撮影中…';
+  const btnLabel = document.getElementById('recBtnLabel');
+  if (btn && btn.classList.contains('capturing')) return;
+  if (btn) btn.classList.add('capturing');
+  if (btnLabel) btnLabel.textContent = '撮影中…';
+  document.body.classList.add('ac-capturing');
 
   // 撮影前に「表示を整理」を自動実行（未整理の場合のみ）
   const wasAligned = UIRenderer._isAligned;
@@ -7727,7 +7733,7 @@ async function captureFullPage() {
     const dataUrl = canvas.toDataURL('image/png');
     const win = window.open('');
     if (win) {
-      win.document.write('<html><head><title>ABDS Deck Screenshot</title><style>body{margin:0;background:#111;display:flex;justify-content:center;align-items:start;min-height:100vh}img{max-width:100%;height:auto}</style></head><body><img src="' + dataUrl + '"></body></html>');
+      win.document.write('<html><head><title>ACDS Deck Screenshot</title><style>body{margin:0;background:#111;display:flex;justify-content:center;align-items:start;min-height:100vh}img{max-width:100%;height:auto}</style></head><body><img src="' + dataUrl + '"></body></html>');
       win.document.close();
     } else {
       // ポップアップブロック時はフォールバックでDL
@@ -7746,8 +7752,9 @@ async function captureFullPage() {
     if (!wasAligned && UIRenderer._isAligned) {
       UIRenderer.alignDisplay();
     }
-    btn.classList.remove('capturing');
-    document.getElementById('recBtnLabel').textContent = 'REC';
+    document.body.classList.remove('ac-capturing');
+    if (btn) btn.classList.remove('capturing');
+    if (btnLabel) btnLabel.textContent = 'REC';
   }
 }
 </script>

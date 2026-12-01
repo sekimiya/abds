@@ -1420,6 +1420,21 @@ body.picking-split .trade-sec.picking .trade-grid{
 .overview-thumb .ac-band{font-size:0.44rem;padding:0 2px;line-height:1.35}
 .overview-thumb .ac-overlay{gap:1px;padding:1px}
 .ac-cmd-card .ac-bf,.ac-cmd-card .ac-tg{font-size:0.5rem}
+/* AC: スクショのカード上の帯・コマンダー行・ATK/HPバー(上のAC共通スタイルより後に置いて小さくする) */
+.ss-card-wrap .ac-overlay{bottom:19%;padding:1px;gap:1px}
+.ss-card-wrap .ac-bf,.ss-card-wrap .ac-tg{font-size:0.36rem;padding:0 2px;line-height:1.35}
+.ss-card-wrap .ac-num{font-size:0.36rem;padding:0 2px}
+.ss-card-wrap .ac-band{font-size:0.4rem;padding:0 2px;line-height:1.35;min-height:0}
+.ss-card-wrap .ac-trait-band{font-size:0.36rem;padding:0 2px;line-height:1.35}
+.ss-cmd-row{gap:4px;align-items:flex-start}
+.ss-cmd-img{width:44px;height:auto;border-radius:2px;flex-shrink:0}
+.ss-cmd-text{display:flex;flex-direction:column;gap:1px;min-width:0}
+.ss-cmd-name{font-weight:900;color:#eee;display:flex;align-items:center;gap:3px}
+.ss-cmd-color{font-size:0.4rem;font-weight:700;color:#fff;padding:0 3px;border-radius:2px}
+.ss-stat-bar[data-stat="atk"] .ss-bar-base{background:rgba(239,83,80,0.55)}
+.ss-stat-bar[data-stat="hp"] .ss-bar-base{background:rgba(102,187,106,0.55)}
+.ss-table:not(.ss-h-mode) .ss-row-mspl{display:none}
+.ss-stat-bar[data-stat] .ss-bv-ms,.ss-stat-bar[data-stat] .ss-bv-pl,.ss-stat-bar[data-stat] .ss-bv-total{min-width:0}
 /* ===== AC: カラー・特徴 / コマンダーパネル ===== */
 .ac-cmd-panel{width:100%;height:var(--ac-card-h,auto);max-height:var(--ac-card-h,none);overflow:hidden;box-sizing:border-box;padding:4px 8px;border-radius:8px;font-size:0.74rem;color:#d8d8d8;line-height:1.45;position:relative;
   border:1px solid transparent;
@@ -3713,7 +3728,6 @@ const DeckManager = {
       'TEST-029','TEST-030','TEST-031','TEST-032','TEST-033',
       '', '', 'TEST-003'
     ]);
-    CmdPicker.renderButton(); CmdPicker.updateColorBuff();
   },
   showLoadModal() {
     const decks = JSON.parse(localStorage.getItem('gac_decks') || '{}');
@@ -5816,7 +5830,7 @@ function navigateCard(dir) {
 
 // Screenshot mode
 function openScreenshotMode() {
-  if (!AppState.deck.some(n => n)) { Toast.show('デッキが空です', 'error'); return; }
+  if (!AppState.deck.some(n => n) && !AppState.cmdCard) { Toast.show('デッキが空です', 'error'); return; }
   const getIdx = (num) => (AppState.cardIndex || []).find(c => c.number === num);
   const catMap = { '殲滅': 'senmetsu', '制圧': 'seiatsu', '防衛': 'bouei' };
   const catCounts = { '殲滅': 0, '制圧': 0, '防衛': 0 };
@@ -5831,143 +5845,52 @@ function openScreenshotMode() {
     const plCost = safeInt(plOcr?.cost || plIdx?.cost);
     totalCost += msCost + plCost;
     const validCats = ['殲滅', '制圧', '防衛'];
-    const cat = [plIdx?.category, plOcr?.category, msIdx?.category, msOcr?.category].find(c => c && validCats.includes(c)) || '';
+    const cat = [plIdx?.category, plOcr?.category].find(c => c && validCats.includes(c)) || '';
     if (catCounts[cat] !== undefined) catCounts[cat]++;
-    const stats = calcUnitStats(msOcr, plOcr, UIRenderer._getTerrainMultiplier(msOcr));
-    const tc = msOcr?.terrain_compatibility || null;
-    const msLinks = Array.isArray(msOcr?.link_ability) ? msOcr?.link_ability : [];
-    const plLinks = Array.isArray(plOcr?.link_ability) ? plOcr?.link_ability : [];
-    const sp = msOcr?.special_attack;
-    const plSkill = plOcr?.pl_skill || plOcr?.pilot_skill;
-    const eb = msOcr?.special_attack?.echoes_beat || (msOcr?.special_attack?.united_sp && /EBLv\./.test(msOcr.special_attack.united_sp.description || '') ? msOcr.special_attack.united_sp : null);
-    const weapon = msOcr?.weapon;
-    const msAbility = msOcr?.ms_ability;
-    units.push({ msNum, plNum, msOcr, plOcr, msIdx, plIdx, msCost, plCost, cat, stats, tc, msLinks, plLinks, sp, plSkill, eb, weapon, msAbility });
+    // AC版のステータスは ATK/HP の2つだけ(MS+PLの表記値の合計)
+    const stats = calcUnitStats(msOcr, plOcr);
+    units.push({ msNum, plNum, msOcr, plOcr, msIdx, plIdx, msCost, plCost, cat, stats,
+      sp: msOcr?.special_attack, plSkill: plOcr?.pilot_skill, msAbility: msOcr?.ms_ability });
   }
 
-  // Header
+  // Header: 出撃コスト・タイプ数(AC版に作戦カード・リンクは無い)
   document.getElementById('ssCost').textContent = totalCost;
   document.getElementById('ssCats').innerHTML = Object.entries(catCounts).filter(([,v]) => v > 0)
     .map(([k,v]) => `<span class="ss-cat-badge ${catMap[k]}">${k}${v}</span>`).join('');
-  const tacHtml = [];
-  const mainCards = AppState.tacticsCards.main || [];
-  const subCards = AppState.tacticsCards.sub || [];
-  const mainCard = AppState.tacticsMain ? mainCards.find(c => c.id === AppState.tacticsMain) : null;
-  const subCard = AppState.tacticsSub ? subCards.find(c => c.id === AppState.tacticsSub) : null;
-  if (mainCard) {
-    const mImg = ImageCache.resolveTacticsUrl(mainCard.thumbnail_url);
-    tacHtml.push(`<span class="ss-tac-badge">${mImg ? `<img class="ss-tac-img" src="${mImg}">` : ''}M:${escapeHtml(mainCard.name)}</span>`);
-  }
-  if (subCard) {
-    const sImg = ImageCache.resolveTacticsUrl(subCard.thumbnail_url);
-    tacHtml.push(`<span class="ss-tac-badge">${sImg ? `<img class="ss-tac-img" src="${sImg}">` : ''}S:${escapeHtml(subCard.name)}</span>`);
-  }
-  document.getElementById('ssTactics').innerHTML = tacHtml.join('');
-
-  // Active EB/SQ/AB links in header
-  const ssLinkMap = {};
-  for (let i = 0; i < 10; i++) {
-    const ocr = AppState.deckOcr[i]; if (!ocr) continue;
-    const links = ocr.link_ability || [];
-    if (!Array.isArray(links)) continue;
-    for (const link of links) {
-      if (!link.name || ssLinkMap[link.name]) continue;
-      const ltype = link.is_eb_link ? 'eb' : AppState._sqLinkNames.has(link.name) ? 'sq' : link.is_ab_link ? 'ab' : '';
-      if (!ltype) continue;
-      const { required, category } = _parseLinkCondition(link.condition);
-      if (_countLinkInDeck(link.name, category) >= required) {
-        ssLinkMap[link.name] = ltype;
-      }
-    }
-  }
-  document.getElementById('ssLinks').innerHTML = Object.entries(ssLinkMap)
-    .map(([name, type]) => `<span class="ss-hdr-link ${type}">${escapeHtml(name)}</span>`).join('');
+  document.getElementById('ssLinks').innerHTML = '';
+  document.getElementById('ssTactics').innerHTML = '';
 
   const h = escapeHtml;
   const cell = (content, cls) => `<div class="ss-cell${cls ? ' ' + cls : ''}">${content || '-'}</div>`;
   const label = (text) => `<div class="ss-label">${text}</div>`;
   let html = '';
 
-  const ssCardWrap = (num, idx, ocr, type) => {
+  // カード画像 + AC版のバッジ・色一致の帯(デッキ表示と同じ部品)
+  const ssCardWrap = (num, idx) => {
     if (!num) return '';
     const img = resolveImageUrl(null, num, 'front');
     if (!img) return '';
-    let ov = '';
-    // Badge (EB/SQ/AB)
-    const links = ocr?.link_ability || [];
-    const hasEbLink = idx?.has_eb_link;
-    const hasAbLink = idx?.has_ab_link;
-    const hasSqLink = idx?.has_sq_link;
-    if (type === 'ms') {
-      const hasEb = !!ocr?.special_attack?.echoes_beat || !!(idx?.has_eb);
-      const isSq = ocr?.special_attack?.sp_type === 'SQUAD SP' || hasSqLink;
-      if (hasAbLink) ov += '<div class="ss-ov-badge ab-b">AB</div>';
-      else if (hasEb) {
-        let ebt = idx?.eb_type === 'sp' ? 'EBSP' : 'EB';
-        const ebText = idx?.eb_text || '';
-        const dm = ebText.match(/EBLv\.を(\d+)下げ/);
-        const um = ebText.match(/EBLv\.が(\d+)に上昇/);
-        if (dm || um) {
-          ebt += '<br>';
-          if (dm) ebt += '<span class="eb-lv-down">↓' + dm[1] + '</span>';
-          if (um) ebt += '<span class="eb-lv-up">↑' + um[1] + '</span>';
-        }
-        ov += `<div class="ss-ov-badge eb-b">${ebt}</div>`;
-      }
-      else if (hasEbLink) ov += '<div class="ss-ov-badge eb-b">EB</div>';
-      else if (isSq) ov += '<div class="ss-ov-badge sq-b">SQ</div>';
-    } else {
-      const plSkill = ocr?.pilot_skill || ocr?.pl_skill;
-      if (hasAbLink) ov += '<div class="ss-ov-badge ab-b">AB</div>';
-      else if (plSkill?.is_eb_skill || hasEbLink) {
-        let plEb = 'EB';
-        if (idx?.eb_trigger_level) {
-          const cond = idx?.eb_trigger_cond || '';
-          if (cond === '以上') plEb += '<br><span class="eb-lv-up">≥' + idx.eb_trigger_level + '</span>';
-          else plEb += '<br><span class="eb-lv-up">↑' + idx.eb_trigger_level + '</span>';
-        }
-        ov += '<div class="ss-ov-badge eb-b">' + plEb + '</div>';
-      }
-      else if (plSkill?.has_sq_skill || hasSqLink) ov += '<div class="ss-ov-badge sq-b">SQ</div>';
-    }
-    // SP effect tags
-    const spTags = idx?.sp_effect_tags || [];
-    if (spTags.length) ov += '<div class="ss-ov-sp-tags">' + spTags.map(t => `<span class="ss-ov-sp-tag sp-t-${t}">${h(t)}</span>`).join('') + '</div>';
-    // Link tags
-    if (Array.isArray(links) && links.length > 0) {
-      ov += '<div class="ss-ov-links">';
-      for (const link of links.slice(0, 2)) {
-        if (!link.name) continue;
-        const { required, category } = _parseLinkCondition(link.condition);
-        const isActive = _countLinkInDeck(link.name, category) >= required;
-        const ltype = link.is_eb_link ? ' link-eb' : AppState._sqLinkNames.has(link.name) ? ' link-sq' : link.is_ab_link ? ' link-ab' : '';
-        ov += `<div class="ss-ov-link ${isActive ? 'on' : 'off'}${ltype}">${h(link.name)}</div>`;
-      }
-      ov += '</div>';
-    }
-    // Buff stat badges
-    if (Array.isArray(links) && links.length > 0) {
-      const buffCounts = { '機': 0, '遠': 0, '近': 0, 'HP': 0 };
-      for (const link of links) {
-        const eff = link.effect || '';
-        const { required, category } = _parseLinkCondition(link.condition);
-        if (_countLinkInDeck(link.name, category) < required) continue;
-        if (eff.match(/機動力.*(小|中)アップ/)) buffCounts['機']++;
-        if (eff.match(/遠距離攻撃力.*(小|中)アップ/)) buffCounts['遠']++;
-        if (eff.match(/近距離攻撃力.*(小|中)アップ/)) buffCounts['近']++;
-        if (eff.match(/HP.*(小|中)アップ/)) buffCounts['HP']++;
-      }
-      const entries = Object.entries(buffCounts).filter(([,v]) => v > 0);
-      if (entries.length) {
-        ov += '<div class="ss-ov-buffs">' + entries.map(([lb, cnt]) =>
-          `<span class="ov-buff-tag ov-buff-${lb}">${cnt > 1 ? lb + 'x' + cnt : lb}</span>`
-        ).join('') + '</div>';
-      }
-    }
+    const ov = idx ? acCardOverlayHtml(idx, 1) : '';
     return `<div class="ss-card-wrap"><img class="ss-card-img" src="${img}">${ov}</div>`;
   };
 
-  // カテゴリ+コスト (1行に統合)
+  // コマンダー(1行で5列ぶち抜き)
+  const cmd = acCmdCard();
+  if (cmd) {
+    const co = CardService.getDetail(cmd.number)?.ocr_data || {};
+    const colors = (cmd.color || []).map(c => `<span class="ss-cmd-color" style="background:${AC_COLOR_HEX[c] || '#777'}">${h(c)}</span>`).join('');
+    const skill = co.commander_skill?.description || '';
+    const sys = co.commander_system;
+    html += label('CMD');
+    html += `<div class="ss-cell ss-cmd-row" style="grid-column:2 / span 5">` +
+      `<img class="ss-cmd-img" src="${resolveImageUrl(null, cmd.number, 'front')}">` +
+      `<div class="ss-cmd-text"><div class="ss-cmd-name">${h(cmd.name || '')}${colors}</div>` +
+      (skill ? `<div class="ss-skill-effect"><b>スキル</b> ${h(skill)}</div>` : '') +
+      (sys ? `<div class="ss-skill-effect"><b>システム</b> ${h(sys.name || '')} ${h(sys.description || '')}</div>` : '') +
+      `</div></div>`;
+  }
+
+  // タイプ+出撃コスト (1行に統合)
   html += label('CT');
   units.forEach(u => {
     const catBadge = u.cat ? `<span class="ss-cat-badge ${catMap[u.cat] || ''}">${h(u.cat)}</span>` : '';
@@ -5978,176 +5901,81 @@ function openScreenshotMode() {
   // MS画像
   html += `<div class="ss-label ss-row-ms">MS</div>`;
   units.forEach(u => {
-    html += `<div class="ss-cell ss-cell-center ss-row-ms">${ssCardWrap(u.msNum, u.msIdx, u.msOcr, 'ms')}</div>`;
+    html += `<div class="ss-cell ss-cell-center ss-row-ms">${ssCardWrap(u.msNum, u.msIdx)}</div>`;
   });
 
   // PL画像
   html += `<div class="ss-label ss-row-pl">PL</div>`;
   units.forEach(u => {
-    html += `<div class="ss-cell ss-cell-center ss-row-pl">${ssCardWrap(u.plNum, u.plIdx, u.plOcr, 'pl')}</div>`;
+    html += `<div class="ss-cell ss-cell-center ss-row-pl">${ssCardWrap(u.plNum, u.plIdx)}</div>`;
   });
 
   // MS+PL横並び（横モード用、デフォルト非表示）
   html += `<div class="ss-label ss-row-mspl">MS<br>PL</div>`;
   units.forEach(u => {
-    html += `<div class="ss-cell ss-cell-center ss-row-mspl"><div class="ss-h-cards">${ssCardWrap(u.msNum, u.msIdx, u.msOcr, 'ms')}${ssCardWrap(u.plNum, u.plIdx, u.plOcr, 'pl')}</div></div>`;
+    html += `<div class="ss-cell ss-cell-center ss-row-mspl"><div class="ss-h-cards">${ssCardWrap(u.msNum, u.msIdx)}${ssCardWrap(u.plNum, u.plIdx)}</div></div>`;
   });
 
-  // 武装 (M射程/S射程を1行表示)
-  html += label('M/S');
-  units.forEach(u => {
-    const mr = u.weapon?.main?.range != null ? u.weapon.main.range : '-';
-    const sr = u.weapon?.sub?.range != null ? u.weapon.sub.range : '-';
-    if (!u.weapon || (!u.weapon.main && !u.weapon.sub)) { html += cell('-', 'ss-cell-center'); return; }
-    html += cell(`<span class="ss-weapon-compact"><span class="ss-weapon-slot main">M</span>${mr}<span class="ss-weapon-sep">/</span><span class="ss-weapon-slot sub">S</span>${sr}</span>`, 'ss-cell-center');
-  });
-
-  // 地形適性 (色なし、アクティブのみハイライト)
-  html += label('地形');
-  const activeTerrain = AppState.activeTerrain;
-  units.forEach(u => {
-    if (!u.tc) { html += cell('-', 'ss-cell-center'); return; }
-    const terrain = [{k:'ground',l:'地'},{k:'space',l:'宇'},{k:'desert',l:'砂'},{k:'water',l:'水'}]
-      .map(t => {
-        const rank = u.tc[t.k] || '-';
-        const active = activeTerrain === t.k ? ' terrain-active' : '';
-        return `<span class="ss-terrain-badge${active}">${t.l}${rank}</span>`;
-      }).join('');
-    html += cell(`<div class="ss-terrain">${terrain}</div>`, 'ss-cell-center');
-  });
-
-  // ステータス4行 (バー表示)
-  const ssBarMax = 1400;
-  const statLabels = [{key:'mobility',l:'機'},{key:'ranged',l:'遠'},{key:'melee',l:'近'},{key:'hp',l:'HP'}];
-  statLabels.forEach((sl, i) => {
+  // ステータス2行 (ATK/HP、デッキ表示と同じ目盛りのバー)
+  ['atk', 'hp'].forEach((key, i) => {
     const cls = i === 0 ? ' ss-section-start' : '';
-    html += `<div class="ss-label${cls}" style="font-weight:900">${sl.l}</div>`;
+    const barMax = acStatBarMax(key);
+    html += `<div class="ss-label${cls}" style="font-weight:900">${key.toUpperCase()}</div>`;
     units.forEach(u => {
-      const s = u.stats[i];
+      const s = u.stats.find(r => r.key === key);
       if (!s || (!s.msVal && !s.plVal)) { html += `<div class="ss-cell${cls}">-</div>`; return; }
-      const basePct = Math.min((s.base / ssBarMax) * 100, 100);
-      const linkBuffPct = Math.min(((s.linkBuff || 0) / ssBarMax) * 100, 100 - basePct);
-      let terrainHtml = '';
-      if (s.terrainBuff > 0) {
-        const tW = Math.min((s.terrainBuff / ssBarMax) * 100, 100 - basePct - linkBuffPct);
-        terrainHtml = `<div class="ss-bar-terrain-pos" style="left:${basePct + linkBuffPct}%;width:${tW}%"></div>`;
-      }
-      const corrVal = (s.corrBuff || 0) + (s.linkBuff || 0) + (s.terrainBuff || 0);
-      const hasBuff = (s.linkBuff || 0) > 0 || (s.terrainBuff || 0) !== 0 || (s.corrBuff || 0) > 0;
-      const buffed = hasBuff ? ' buffed' : '';
-      const corrText = corrVal !== 0 ? `+${corrVal}` : '+0';
-      const corrVis = corrVal !== 0 ? '' : ' style="visibility:hidden"';
-      html += `<div class="ss-cell${cls}"><div class="ss-stat-bar">` +
+      const basePct = Math.min((s.total / barMax) * 100, 100);
+      html += `<div class="ss-cell${cls}"><div class="ss-stat-bar" data-stat="${key}">` +
         `<div class="ss-bar-base" style="width:${basePct}%"></div>` +
-        `<div class="ss-bar-buff" style="left:${basePct}%;width:${linkBuffPct}%"></div>${terrainHtml}` +
         `<div class="ss-bar-vals">` +
-          `<span class="ss-bv"><span class="ss-bv-ms">${s.msVal || 0}</span><span class="ss-bv-op">+</span><span class="ss-bv-pl">${s.plVal || 0}</span><span class="ss-bv-op"${corrVis}>+</span><span class="ss-bv-buff"${corrVis}>${corrText}</span></span>` +
-          `<span class="ss-bv"><span class="ss-bv-eq">=</span><span class="ss-bv-total${buffed}">${s.total}</span></span>` +
+          `<span class="ss-bv"><span class="ss-bv-ms">${s.msVal || 0}</span>+<span class="ss-bv-pl">${s.plVal || 0}</span></span>` +
+          `<span class="ss-bv"><span class="ss-bv-total">${s.total}</span></span>` +
         `</div></div></div>`;
     });
-  });
-
-  // リンク (MS+PL統合)
-  html += `<div class="ss-label ss-section-start ss-row-link">Link</div>`;
-  units.forEach(u => {
-    const allLinks = [...u.msLinks, ...u.plLinks];
-    if (allLinks.length === 0) { html += `<div class="ss-cell ss-section-start ss-row-link">-</div>`; return; }
-    html += `<div class="ss-cell ss-cell-col ss-section-start ss-row-link">${allLinks.map(l => {
-      const { required, category } = _parseLinkCondition(l.condition);
-      const active = _countLinkInDeck(l.name, category) >= required ? ' ss-link-active' : '';
-      return `<div class="ss-link${active}">${h(l.name)} ${required}</div>`;
-    }).join('')}</div>`;
   });
 
   // MSアビリティ
   html += `<div class="ss-label ss-section-start">MS<br>Abi</div>`;
   units.forEach(u => {
-    const abilities = u.msAbility ? (Array.isArray(u.msAbility) ? u.msAbility : [u.msAbility]) : [];
-    if (abilities.length === 0) { html += `<div class="ss-cell ss-section-start">-</div>`; return; }
-    html += `<div class="ss-cell ss-cell-col ss-section-start">${abilities.map((a, ai) => {
-      let s = ai > 0 ? '<hr class="ss-skill-sep">' : '';
-      s += `<div class="ss-skill-block">`;
-      s += `<div class="ss-skill-name">${h(a.name||'')}</div>`;
-      const tags = [];
-      if (a.activation) tags.push(a.activation);
-      if (a.target) tags.push(a.target);
-      if (a.range !== undefined && a.range !== null) tags.push('射程'+a.range);
-      if (a.cost !== undefined && a.cost !== null) tags.push('コスト'+a.cost);
-      if (tags.length) s += `<div class="ss-skill-tags">${tags.map(t=>`<span class="ss-skill-tag">${h(t)}</span>`).join('')}</div>`;
-      if (a.description) s += `<div class="ss-skill-effect">${h(a.description)}</div>`;
-      s += `</div>`;
-      return s;
-    }).join('')}</div>`;
+    const a = u.msAbility;
+    if (!a) { html += `<div class="ss-cell ss-section-start">-</div>`; return; }
+    let s = `<div class="ss-skill-block">`;
+    s += `<div class="ss-skill-name">${h(a.name||'')}</div>`;
+    const tags = [];
+    if (a.activation) tags.push(a.activation);
+    if (a.target) tags.push(a.target);
+    if (a.cost !== undefined && a.cost !== null) tags.push('コスト'+a.cost);
+    if (tags.length) s += `<div class="ss-skill-tags">${tags.map(t=>`<span class="ss-skill-tag">${h(t)}</span>`).join('')}</div>`;
+    if (a.description) s += `<div class="ss-skill-effect">${h(a.description)}</div>`;
+    s += `</div>`;
+    html += `<div class="ss-cell ss-cell-col ss-section-start">${s}</div>`;
   });
 
   // PLスキル
   html += label('PL<br>Skill');
   units.forEach(u => {
     if (!u.plSkill) { html += cell(''); return; }
-    const isPlEb = !!(u.plSkill.is_eb_skill) || !!(u.plIdx?.has_eb_link);
-    const isPlSq = !!(u.plSkill.has_sq_skill) || !!(u.plIdx?.has_sq_link);
-    const isPlAb = !!(u.plIdx?.has_ab_link);
-    const theme = isPlEb ? ' ss-theme-eb' : isPlSq ? ' ss-theme-sq' : isPlAb ? ' ss-theme-ab' : '';
     let s = `<div class="ss-skill-block">`;
-    s += `<div class="ss-skill-name">${h(u.plSkill.name||'')}`;
-    if (u.plSkill.has_sq_skill) s += `<span class="ss-skill-badge sq">SQ</span>`;
-    if (u.plSkill.is_eb_skill) s += `<span class="ss-skill-badge eb">EB</span>`;
-    s += `</div>`;
+    s += `<div class="ss-skill-name">${h(u.plSkill.name||'')}</div>`;
     if (u.plSkill.trigger) s += `<div class="ss-skill-trigger">${h(u.plSkill.trigger)}</div>`;
     const plDesc = u.plSkill.effect || u.plSkill.description || '';
     if (plDesc) s += `<div class="ss-skill-effect">${h(plDesc)}</div>`;
-    const sqd = u.plSkill.sq_skill_details;
-    if (sqd) {
-      if (sqd.effect) s += `<div class="ss-skill-effect" style="color:#ff8cc8;border-left:2px solid #ff69b4;padding-left:3px">SQ: ${h(sqd.effect)}</div>`;
-      const rush = sqd.sq_rush_effect || sqd.squad_rush_effect;
-      if (rush) s += `<div class="ss-skill-effect" style="color:#ff69b4;border-left:2px solid #ff69b4;padding-left:3px">RUSH: ${h(rush)}</div>`;
-    }
     s += `</div>`;
-    html += cell(s, 'ss-cell-col' + theme);
+    html += cell(s, 'ss-cell-col');
   });
 
-  // SPアタック
+  // SPアタック(AC版は戦術技)
   html += label('SP');
   units.forEach(u => {
     if (!u.sp) { html += cell(''); return; }
-    const isMsEb = !!(u.eb?.has_eb) || !!(u.msIdx?.has_eb_link);
-    const isMsSq = u.sp.sp_type === 'SQUAD SP' || !!(u.msIdx?.has_sq_link);
-    const isMsAb = !!(u.msIdx?.has_ab_link);
-    const spTheme = isMsEb ? ' ss-theme-eb' : isMsSq ? ' ss-theme-sq' : isMsAb ? ' ss-theme-ab' : '';
     let s = `<div class="ss-skill-block">`;
     s += `<div class="ss-skill-name" style="color:#42a5f5">${h(u.sp.name||'')}`;
     if (u.sp.sp_cost) s += ` <span class="ss-skill-tag">SP${u.sp.sp_cost}</span>`;
-    if (u.sp.range !== undefined && u.sp.range !== null) s += ` <span class="ss-skill-tag">射${u.sp.range}</span>`;
     s += `</div>`;
-    if (u.sp.power) {
-      let pw = '';
-      if (typeof u.sp.power === 'object') {
-        const pp = [];
-        if (u.sp.power.normal) pp.push('通常:'+u.sp.power.normal);
-        if (u.sp.power.squad) { const sv = Array.isArray(u.sp.power.squad) ? u.sp.power.squad.filter(v=>v).join('/') : u.sp.power.squad; pp.push('部隊:'+sv); }
-        if (u.sp.power.united) { const uv = Array.isArray(u.sp.power.united) ? u.sp.power.united.filter(v=>v).join('/') : u.sp.power.united; if(uv) pp.push('UNITED:'+uv); }
-        pw = pp.join(' / ');
-      } else { pw = '威力:'+u.sp.power; }
-      if (pw) s += `<div class="ss-skill-power">${h(pw)}</div>`;
-    }
+    if (u.sp.power) s += `<div class="ss-skill-power">${h('威力:' + u.sp.power)}</div>`;
     if (u.sp.description) s += `<div class="ss-skill-effect">${h(u.sp.description)}</div>`;
     s += `</div>`;
-    html += cell(s, 'ss-cell-col' + spTheme);
-  });
-
-  // EB
-  html += label('EB');
-  units.forEach(u => {
-    if (!u.eb) { html += cell(''); return; }
-    let s = `<div class="ss-skill-block">`;
-    s += `<div class="ss-skill-name" style="color:#ff9800">${h(u.eb.name||'EB')}</div>`;
-    const tags = [];
-    if (u.eb.level) tags.push('Lv.'+u.eb.level);
-    if (u.eb.target) tags.push(u.eb.target);
-    if (tags.length) s += `<div class="ss-skill-tags">${tags.map(t=>`<span class="ss-skill-tag">${h(t)}</span>`).join('')}</div>`;
-    if (u.eb.description) s += `<div class="ss-skill-effect">${h(u.eb.description)}</div>`;
-    s += `</div>`;
-    html += cell(s, 'ss-cell-col ss-theme-eb');
+    html += cell(s, 'ss-cell-col');
   });
 
   document.getElementById('ssTable').innerHTML = html;
