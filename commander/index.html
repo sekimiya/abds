@@ -25,6 +25,18 @@
   }
 })();
 </script>
+<script>
+// AC版の保存キー移行(1回だけ): AB版と同じキーで持っていた画面設定を acds_* に写す。
+// AB版の値は消さない。文字サイズとライトモードは同じサイト内で揃っている方が自然なので共有のまま。
+(function(){
+  try{
+    ['halfMode2','halfTop','halfMode','pickerCols'].forEach(function(k){
+      var v=localStorage.getItem('abds_'+k);
+      if(v!==null&&localStorage.getItem('acds_'+k)===null) localStorage.setItem('acds_'+k,v);
+    });
+  }catch(e){}
+})();
+</script>
 <script>(function(){var v=localStorage.getItem('acds_viewMode');if(v==='desktop')return;if(v==='mobile'){location.replace('./mobile.html'+location.search+location.hash);return;}if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)&&!(location.hash&&location.hash.includes('&rec'))&&!location.search.includes('force')){location.replace('./mobile.html'+location.search+location.hash);}})();</script>
 
 <title>AC Simulator (Commander)</title>
@@ -2545,6 +2557,7 @@ const CardService = {
       inheritFields.forEach(f => { if (base[f] !== undefined && (c[f] == null || c[f] === 0 || c[f] === '')) c[f] = base[f]; });
     });
     AppState.cardIndex = cards;
+    acMigrateAbCardSets(cards);
     UIRenderer.invalidateIndexMap();
     const seriesSet = new Set();
     cards.forEach(c => { if (c.series) seriesSet.add(c.series); });
@@ -3553,7 +3566,7 @@ const ImageCache = {
             PLACEHOLDER_SVG = this._disabledMode === 'test' ? DISABLED_PLACEHOLDER_TEST : DISABLED_PLACEHOLDER_PROD;
             if (this._disabledMode === 'prod') {
               try { await caches.delete('card-images-v1'); } catch (_) {}
-              localStorage.removeItem('abds_cacheCreated');
+              localStorage.removeItem('acds_cacheCreated');
             }
             console.warn('ImageCache: disabled by remote kill switch (mode:', this._disabledMode + ')');
             this._showDisabledAlert();
@@ -3573,10 +3586,10 @@ const ImageCache = {
       console.log('ImageCache: SW cache has', this._cachedKeys.size, 'images');
 
       // キャッシュ消失検出
-      const wasCreated = localStorage.getItem('abds_cacheCreated');
+      const wasCreated = localStorage.getItem('acds_cacheCreated');
       if (wasCreated && this._cachedKeys.size === 0) {
         this._cacheLost = true;
-        localStorage.removeItem('abds_cacheCreated');
+        localStorage.removeItem('acds_cacheCreated');
         this._showCacheLostAlert();
       }
     } catch (e) {
@@ -3706,7 +3719,7 @@ const ImageCache = {
     try { await caches.delete('card-images-v1'); } catch (_) {}
     this._cachedKeys.clear();
     this._cacheLost = false;
-    localStorage.removeItem('abds_cacheCreated');
+    localStorage.removeItem('acds_cacheCreated');
     this._updateCount(0);
     Toast.show('キャッシュをクリアしました', 'success', 2000);
     UIRenderer.renderAll();
@@ -3800,7 +3813,7 @@ const ImageCache = {
     this._downloading = false;
     this._cacheLost = false;
     this._refreshStats();
-    if (this._cachedKeys.size > 0) localStorage.setItem('abds_cacheCreated', '1');
+    if (this._cachedKeys.size > 0) localStorage.setItem('acds_cacheCreated', '1');
     document.getElementById('cmProgressBar').style.width = '100%';
     document.getElementById('cmPct').textContent = '完了';
     document.getElementById('cmDetail').textContent =
@@ -3860,7 +3873,7 @@ const ImageCache = {
 
     this._downloading = false;
     this._refreshStats();
-    if (this._cachedKeys.size > 0) localStorage.setItem('abds_cacheCreated', '1');
+    if (this._cachedKeys.size > 0) localStorage.setItem('acds_cacheCreated', '1');
     document.getElementById('cmProgressBar').style.width = '100%';
     document.getElementById('cmPct').textContent = '完了';
     document.getElementById('cmDetail').textContent = `${imported}枚インポート` + (skipped ? ` (スキップ: ${skipped})` : '');
@@ -5036,11 +5049,26 @@ const UIRenderer = {
   }
 };
 
+// AC版の保存キー移行(1回だけ): AB版と共有していたブックマーク・所持チェックから、
+// ACのカード一覧にある番号だけを写す。AB版のキーはそのまま残す。
+function acMigrateAbCardSets(cards) {
+  const valid = new Set(cards.map(c => c.number));
+  [['gab_card_bookmarks', 'gac_card_bookmarks'], ['abds_owned_cards', 'acds_owned_cards']].forEach(([oldKey, newKey]) => {
+    try {
+      if (localStorage.getItem(newKey) !== null) return;
+      const old = JSON.parse(localStorage.getItem(oldKey) || '[]');
+      localStorage.setItem(newKey, JSON.stringify(Array.isArray(old) ? old.filter(n => valid.has(n)) : []));
+    } catch (e) { /* 壊れた値は移行しない */ }
+  });
+  if (typeof CardBookmark !== 'undefined') CardBookmark._set = null;
+  if (typeof CardOwned !== 'undefined') CardOwned._set = null;
+}
+
 // ================================================================
 // CardBookmark - カードブックマーク管理 (localStorage)
 // ================================================================
 const CardBookmark = {
-  _KEY: 'gab_card_bookmarks',
+  _KEY: 'gac_card_bookmarks',
   _set: null,
   _load() {
     if (!this._set) {
@@ -5064,7 +5092,7 @@ const CardBookmark = {
 // CardOwned - 所持カードの記録
 // ================================================================
 const CardOwned = {
-  _KEY: 'abds_owned_cards',
+  _KEY: 'acds_owned_cards',
   _set: null,
   _load() {
     if (!this._set) {
@@ -6435,8 +6463,8 @@ function closeCardPicker() {
 // ================================================================
 const SidebarHalf = {
   // v2: 既定値を「ハーフ」に変更したためキー名を変えて旧設定を引き継がない
-  _KEY: 'abds_halfMode2',
-  _TOP_KEY: 'abds_halfTop',
+  _KEY: 'acds_halfMode2',
+  _TOP_KEY: 'acds_halfTop',
   MIN_PCT: 20,
   MAX_PCT: 80,
   DEFAULT_PCT: 45,
@@ -6623,7 +6651,7 @@ function openCardViewer() {
 }
 
 // ===== Badge Visibility =====
-const _badgeState = JSON.parse(localStorage.getItem('abds_badgeState') || '{}');
+const _badgeState = JSON.parse(localStorage.getItem('acds_badgeState') || '{}');
 function _initBadges() {
   document.querySelectorAll('.badge-sw').forEach(btn => {
     const key = btn.dataset.badge;
@@ -6636,12 +6664,12 @@ function toggleBadgeSw(btn) {
   const key = btn.dataset.badge;
   const on = btn.classList.contains('active');
   _badgeState[key] = on;
-  localStorage.setItem('abds_badgeState', JSON.stringify(_badgeState));
+  localStorage.setItem('acds_badgeState', JSON.stringify(_badgeState));
   _applyBadgeVisibility(key, on);
 }
 
 // ===== セット合計バー: 各パラメータ最大ユニットの緑枠強調 (デフォルトOFF) =====
-let _setStatBarsOn = localStorage.getItem('abds_setStatBars') === '1';
+let _setStatBarsOn = localStorage.getItem('acds_setStatBars') === '1';
 function applySetStatBars() {
   const btn = document.getElementById('setStatBarsBtn');
   if (btn) btn.classList.toggle('active', _setStatBarsOn);
@@ -6649,7 +6677,7 @@ function applySetStatBars() {
 }
 function toggleSetStatBars() {
   _setStatBarsOn = !_setStatBarsOn;
-  localStorage.setItem('abds_setStatBars', _setStatBarsOn ? '1' : '0');
+  localStorage.setItem('acds_setStatBars', _setStatBarsOn ? '1' : '0');
   applySetStatBars();
 }
 function _applyBadgeVisibility(key, on) {
@@ -7231,7 +7259,7 @@ if ('serviceWorker' in navigator) {
 // カード選択は汎用カード選択画面(openCardPickerFor)を流用する。
 // ================================================================
 const TradeMaker = {
-  KEY: 'abds_trade',
+  KEY: 'acds_trade',
   MAX: 15,
   // 背景色プリセット。既定はアーセナルベースのブランド緑(#68efbd)。
   BGS: {
