@@ -1880,23 +1880,6 @@ body.picking-split .trade-sec.picking .trade-grid{
   </div>
 </div>
 
-<!-- ===== TEXT REPORT MODAL ===== -->
-<div class="modal-overlay" id="textReportModal">
-  <div class="modal-content" style="max-width:400px">
-    <button class="modal-close" onclick="document.getElementById('textReportModal').classList.remove('open')">&times;</button>
-    <h3 style="color:var(--accent);margin-bottom:0.8rem;font-size:1rem">カードテキスト修正依頼</h3>
-    <div style="margin-bottom:8px">
-      <label style="font-size:0.75rem;color:#888">カード番号</label>
-      <input type="text" class="search-input" id="reportCardNumber" readonly style="width:100%;box-sizing:border-box;opacity:0.7">
-    </div>
-    <div style="margin-bottom:12px">
-      <label style="font-size:0.75rem;color:#888">修正内容 *</label>
-      <textarea class="search-input" id="reportText" placeholder="誤りのあるテキストと正しいテキストを記入してください" rows="5" style="width:100%;box-sizing:border-box;resize:vertical"></textarea>
-    </div>
-    <button class="menu-btn primary" style="width:100%" onclick="submitTextReport()">送信する</button>
-  </div>
-</div>
-
 <!-- HAMBURGER MENU -->
 <!-- Screenshot mode overlay -->
 <div id="ssOverlay">
@@ -5751,30 +5734,6 @@ function renderCardAnalysis(number, costLow, costHigh) {
     }
   }, { passive: true });
 })();
-
-function openTextReportModal(cardNumber) {
-  document.getElementById('reportCardNumber').value = cardNumber;
-  document.getElementById('reportText').value = '';
-  document.getElementById('textReportModal').classList.add('open');
-}
-
-async function submitTextReport() {
-  const cardNumber = document.getElementById('reportCardNumber').value;
-  const reportText = document.getElementById('reportText').value.trim();
-  if (!reportText) { Toast.show('修正内容を入力してください', 'error'); return; }
-  try {
-    const res = await fetch(SUPABASE_URL + '/rest/v1/card_text_reports', {
-      method: 'POST',
-      headers: { ...SB_HEADERS, 'Prefer': 'return=minimal' },
-      body: JSON.stringify({ card_number: cardNumber, report_text: reportText })
-    });
-    if (!res.ok) throw new Error(res.statusText);
-    Toast.show('送信しました', 'success');
-    document.getElementById('textReportModal').classList.remove('open');
-  } catch (err) {
-    Toast.show('送信失敗: ' + err.message, 'error');
-  }
-}
 
 let _cardModalCurrent = null;
 let _cardModalSource = 'search';
