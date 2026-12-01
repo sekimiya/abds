@@ -2133,26 +2133,6 @@ const AppState = {
 // ================================================================
 // Parameter Corrections (作品補正 / PLレベル)
 // ================================================================
-const ParamCorrections = {
-  work: {},  // { workName: level(0-30) }
-  pl: {},    // { plName: level(0-30) }
-  load() {
-    try { this.work = JSON.parse(localStorage.getItem('abds_corrWork') || '{}'); } catch(e) { this.work = {}; }
-    try { this.pl = JSON.parse(localStorage.getItem('abds_corrPl') || '{}'); } catch(e) { this.pl = {}; }
-  },
-  getCorrectionLevel(msOcr, plOcr) {
-    let level = 0;
-    const links = msOcr?.link_ability || [];
-    for (const la of links) {
-      if (la?.name && this.work[la.name]) { level += this.work[la.name]; break; }
-    }
-    const plName = plOcr?.name;
-    if (plName && this.pl[plName]) level += this.pl[plName];
-    return level;
-  },
-  hasAny() { return Object.keys(this.work).length > 0 || Object.keys(this.pl).length > 0; }
-};
-ParamCorrections.load();
 
 // ================================================================
 // Toast
@@ -2312,34 +2292,6 @@ function escapeJsForAttr(str) {
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029');
 }
-// Lvボーナステーブル: タイプ別・ステータス別・Lv1~30の固定値加算
-const LV_BONUS_TABLE = {
-  'バランス型': {
-    mobility: [0,0,1,1,1,2,2,2,3,3,3,4,4,4,5,5,5,6,6,6,7,7,7,8,8,8,9,9,9,10],
-    ranged:   [0,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],
-    melee:    [0,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],
-    hp:       [0,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]
-  },
-  '遠距離型': {
-    mobility: [0,0,1,1,1,2,2,2,3,3,3,4,4,4,5,5,5,6,6,6,7,7,7,8,8,8,9,9,9,10],
-    ranged:   [0,4,5,9,10,13,14,17,18,20,21,23,24,26,27,29,30,32,33,34,35,36,36,37,37,38,38,39,39,40],
-    melee:    [0,0,2,2,4,4,6,6,8,8,10,10,12,12,13,13,14,14,15,15,16,16,17,17,18,18,19,19,20,20],
-    hp:       [0,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]
-  },
-  '近距離型': {
-    mobility: [0,0,1,1,1,2,2,2,3,3,3,4,4,4,5,5,5,6,6,6,7,7,7,8,8,8,9,9,9,10],
-    ranged:   [0,0,2,2,4,4,6,6,8,8,10,10,12,12,13,13,14,14,15,15,16,16,17,17,18,18,19,19,20,20],
-    melee:    [0,4,5,9,10,13,14,17,18,20,21,23,24,26,27,29,30,32,33,34,35,36,36,37,37,38,38,39,39,40],
-    hp:       [0,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]
-  },
-  'HP型': {
-    mobility: [0,0,1,1,1,2,2,2,3,3,3,4,4,4,5,5,5,6,6,6,7,7,7,8,8,8,9,9,9,10],
-    ranged:   [0,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],
-    melee:    [0,0,2,2,4,4,6,6,8,8,10,10,12,12,13,13,14,14,15,15,16,16,17,17,18,18,19,19,20,20],
-    hp:       [0,4,5,9,10,13,14,17,18,20,21,23,24,26,27,29,30,32,33,34,35,36,36,37,37,38,38,39,39,40]
-  }
-};
-// 作品→Lvボーナスタイプ (MS用/PL用)
 const SERIES_LV_TYPE = {
   '機動戦士ガンダム': {ms:'バランス型',pl:'バランス型'},'MSV': {ms:'バランス型',pl:'HP型'},
   '機動戦士ガンダム MS IGLOO': {ms:'HP型',pl:'遠距離型'},'機動戦士ガンダム 第08MS小隊': {ms:'HP型',pl:'バランス型'},
@@ -2511,17 +2463,6 @@ function _getCardSeries(ocr) {
   if (seriesFromName && SERIES_LV_TYPE[seriesFromName]) return SERIES_CANONICAL[seriesFromName] || seriesFromName;
   return '';
 }
-function getLvBonus(series, msOrPl, stat, lv) {
-  if (!lv || lv < 1) return 0;
-  const typeMap = SERIES_LV_TYPE[series] || SERIES_LV_TYPE[SERIES_CANONICAL[series]] || null;
-  const typeName = typeMap ? typeMap[msOrPl] : 'バランス型';
-  const table = LV_BONUS_TABLE[typeName];
-  if (!table || !table[stat]) return 0;
-  const idx = Math.min(lv, 30) - 1;
-  return table[stat][idx] || 0;
-}
-// 共通ステータス計算（mobile/desktop共通ロジック）
-// 公式: ROUNDDOWN((MS表記値*地形適正 + MS_Lvボーナス + PL表記値 + PL_Lvボーナス) × 1.1^小 × 1.2^中, 0)
 // ===== AC: カラー・特徴 =====
 // 公式の遊び方: MS/PLのカードの色をコマンダーの色と揃えると能力ボーナスが付く。
 // ボーナス量は公開されていないので、ここでは一致の有無だけを表示する(ステータスには加算しない)。
@@ -2851,16 +2792,6 @@ const CardService = {
     const needed = numbers.filter(n => !AppState.cardDetails[n]);
     if (needed.length === 0) return;
     await this._ensureDetails();
-  },
-
-  async fetchTacticsCards() {
-    try {
-      const res = await fetch('./data/tactics_cards.json', { cache: 'no-store' });
-      const data = await res.json();
-      AppState.tacticsCards = data;
-    } catch (e) {
-      console.error('作戦カードデータの取得に失敗:', e);
-    }
   },
 
   _populateSeriesFilter() {
@@ -4212,60 +4143,6 @@ const UIRenderer = {
     area.innerHTML = html;
   },
 
-  _renderStats(msOcr, plOcr, totalCost, catClass, weapon, tc) {
-    const result = calcUnitStats(msOcr, plOcr, this._getTerrainMultiplier(msOcr));
-    let html = '<div class="stat-grid">';
-    // Stat rows
-    result.forEach(r => {
-      const barMax = 1400;
-      const basePct = Math.min((r.base / barMax) * 100, 100);
-      const linkBuffPct = Math.min((r.linkBuff / barMax) * 100, 100 - basePct);
-      let terrainBarHtml = '';
-      if (r.terrainBuff > 0) { const tW = Math.min((r.terrainBuff / barMax) * 100, 100 - basePct - linkBuffPct); terrainBarHtml = `<div class="sg-bar-terrain-pos" style="left:${basePct + linkBuffPct}%;width:${tW}%"></div>`; }
-      else if (r.terrainBuff < 0) { const tP = (Math.max(r.total, 0) / barMax) * 100; const lP = (Math.abs(r.terrainBuff) / barMax) * 100; terrainBarHtml = `<div class="sg-bar-terrain-neg" style="position:absolute;right:0;width:${Math.min(lP, 100 - tP)}%;left:${tP}%"></div>`; }
-      const hasBuff = r.linkBuff > 0 || r.terrainBuff !== 0 || r.corrBuff > 0;
-      const totalClass = hasBuff ? ' buffed' : '';
-      const corrVal = r.corrBuff + r.linkBuff + r.terrainBuff;
-      const corrText = corrVal !== 0 ? `+${corrVal}` : '+0';
-      const corrVis = corrVal !== 0 ? '' : ' style="visibility:hidden"';
-      html += `<div class="sg-cell sg-label" data-stat="${r.key}">${r.label}</div>` +
-        `<div class="sg-cell sg-bar">` +
-          `<div class="sg-bar-base" style="width:${basePct}%"></div><div class="sg-bar-buff" style="left:${basePct}%;width:${linkBuffPct}%"></div>${terrainBarHtml}` +
-          `<div class="sg-bar-vals">` +
-            `<span class="sg-bar-formula"><span class="sg-bar-ms">${r.msVal || 0}</span><span class="sg-bar-op">+</span><span class="sg-bar-pl">${r.plVal || 0}</span><span class="sg-bar-op"${corrVis}>+</span><span class="sg-bar-corr"${corrVis}>${corrText}</span></span>` +
-            `<span class="sg-bar-result"><span class="sg-bar-eq">=</span><span class="sg-bar-total${totalClass}">${r.total}</span></span>` +
-          `</div>` +
-        `</div>`;
-    });
-    html += '</div>';
-    // Unit info: 3 separate mini-cards
-    const w = weapon;
-    html += '<div class="sg-info-row">';
-    // Box 1: Category + Cost
-    const catCls = catClass === '殲滅' ? ' sg-ft-cat-s' : catClass === '制圧' ? ' sg-ft-cat-c' : catClass === '防衛' ? ' sg-ft-cat-b' : '';
-    html += `<div class="sg-info-box box-cat"><span class="sg-ft-cat${catCls}">${catClass || '-'}</span><span class="sg-ft-cost">${totalCost || 0}</span></div>`;
-    // Box 2: Weapon (MAIN / SUB range)
-    const mainRange = w?.main?.range != null ? w.main.range : '-';
-    const subRange = w?.sub?.range != null ? w.sub.range : '-';
-    html += `<div class="sg-info-box box-weapon">`;
-    html += `<span class="sg-info-weapon" title="${w?.main ? escapeHtml(w.main.name + ' ' + (w.main.type||'')) : ''}"><span class="sg-info-wlabel">M</span>${w?.main ? mainRange : '-'}</span>`;
-    html += `<span class="sg-info-weapon sub" title="${w?.sub ? escapeHtml(w.sub.name + ' ' + (w.sub.type||'')) : ''}"><span class="sg-info-wlabel">S</span>${w?.sub ? subRange : '-'}</span>`;
-    html += `</div>`;
-    // Box 3: Terrain compatibility
-    const terrainKeys = ['ground', 'space', 'desert', 'water'];
-    const terrainLabels = { ground: '地', space: '宇', desert: '砂', water: '水' };
-    const activeTerrain = AppState.activeTerrain;
-    html += `<div class="sg-info-box box-terrain">`;
-    terrainKeys.forEach(k => {
-      const rank = tc?.[k] || '-';
-      const cls = rank !== '-' ? ` rank-${rank}` : ' rank-none';
-      const active = activeTerrain === k ? ' terrain-active' : '';
-      html += `<span class="sg-info-terrain${cls}${active}"><span class="sg-info-tlabel">${terrainLabels[k]}</span>${rank}</span>`;
-    });
-    html += `</div>`;
-    html += '</div>';
-    return html;
-  },
 
   _getTerrainMultiplier(msOcr) {
     if (!AppState.activeTerrain) return 1.0;
@@ -6003,9 +5880,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     console.error(e);
     return;
   }
-
-  // 作戦カードデータを取得
-  await CardService.fetchTacticsCards();
 
   // Link index
   try {
