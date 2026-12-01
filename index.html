@@ -8028,7 +8028,8 @@ async function captureFullPage() {
   var RET = 'abds_tacmap_return', RES = 'abds_tacmap_result', SEEN = 'abds_announce_tacmap_beta';
   function readJSON(store, key) { try { return JSON.parse(store.getItem(key) || 'null'); } catch (e) { return null; } }
   function currentCode() {
-    try { if (window.DeckManager && DeckManager.generateCode && AppState.deck.some(function (n) { return n; })) return DeckManager.generateCode(); } catch (e) {}
+    try { // DeckManager / AppState は const なので window のプロパティではない(typeof で確かめる)
+    if (typeof DeckManager !== 'undefined' && typeof AppState !== 'undefined' && DeckManager.generateCode && AppState.deck.some(function (n) { return n; })) return DeckManager.generateCode(); } catch (e) {}
     return (location.hash || '').slice(1).split('&')[0];
   }
   function goTacMap(side) {

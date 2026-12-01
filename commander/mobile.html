@@ -6489,7 +6489,8 @@ const TradeMaker = {
 // ================================================================
 (function () {
   function currentCode() {
-    try { if (window.DeckManager && DeckManager.generateCode && (AppState.deck.some(function (n) { return n; }) || AppState.cmdCard)) return DeckManager.generateCode(); } catch (e) {}
+    try { // DeckManager / AppState は const なので window のプロパティではない(typeof で確かめる)
+    if (typeof DeckManager !== 'undefined' && typeof AppState !== 'undefined' && DeckManager.generateCode && (AppState.deck.some(function (n) { return n; }) || AppState.cmdCard)) return DeckManager.generateCode(); } catch (e) {}
     return (location.hash || '').slice(1).split('&')[0];
   }
   window.openAcTacMap = function () {
