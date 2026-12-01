@@ -250,7 +250,7 @@ const M = {
 };
 let DETAILS = {}, INDEX = {};
 function save() {
-  try { localStorage.setItem(STORE, JSON.stringify({ decks: M.decks, tokens: M.tokens, hp: M.hp, points: M.points, colorBonus: M.colorBonus, showLock: M.showLock, baseOwner: M.baseOwner, fx: M.fx, zoom: M.zoom })); } catch (e) { /* 保存できなくても動く */ }
+  try { localStorage.setItem(STORE, JSON.stringify({ decks: M.decks, tokens: M.tokens, hp: M.hp, points: M.points, colorBonus: M.colorBonus, showLock: M.showLock, baseOwner: M.baseOwner, fx: M.fx, zoom: M.zoom === 'pinch' ? 'all' : M.zoom })); } catch (e) { /* 保存できなくても動く */ }
 }
 function load() {
   try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s) Object.assign(M, { decks: s.decks || M.decks, tokens: s.tokens || [], hp: s.hp || {}, points: s.points || [0, 0, 0], colorBonus: s.colorBonus != null && s.colorBonus < 0.5 ? s.colorBonus : 0.04, showLock: s.showLock !== false, baseOwner: s.baseOwner || {}, fx: s.fx || [], zoom: ['left', 'right'].includes(s.zoom) ? s.zoom : 'all' }); } catch (e) { /* 壊れていたら初期状態 */ }
@@ -334,6 +334,7 @@ let view = { w: 300, h: 336, cw: 300, ch: 336, ox: 0, oy: 0, dpr: 1 };
 // 拡大: 'all' = 全体、'left' = 自分と左の相手の側、'right' = 自分と右の相手の側
 const ZOOM_X = { left: [-0.02, 0.62], right: [0.38, 1.02] };
 function resize() {
+  if (M.zoom === 'pinch') M.zoom = 'all'; // 画面の大きさが変わったら、ピンチの拡大は元に戻す
   const mid = document.getElementById('mid');
   const maxW = Math.min(mid.clientWidth - 16, 560);
   const maxH = mid.clientHeight - 4;
@@ -358,11 +359,25 @@ function resize() {
   updateZoomBtns();
   draw();
 }
-// 拡大中に戦場の外まで動かしすぎないようにする
+// 拡大中に戦場の外まで動かさない(余白が出ないように、戦場の端で止める)。戦場がキャンバスより小さい向きは真ん中に置く
 function clampView() {
-  const mx = 0.04 * view.w;
-  if (view.w + 2 * mx > view.cw) view.ox = Math.min(view.w + mx - view.cw, Math.max(-mx, view.ox)); else view.ox = (view.w - view.cw) / 2;
-  if (view.h + 2 * mx > view.ch) view.oy = Math.min(view.h + mx - view.ch, Math.max(-mx, view.oy)); else view.oy = (view.h - view.ch) / 2;
+  if (view.w > view.cw) view.ox = Math.min(view.w - view.cw, Math.max(0, view.ox)); else view.ox = (view.w - view.cw) / 2;
+  if (view.h > view.ch) view.oy = Math.min(view.h - view.ch, Math.max(0, view.oy)); else view.oy = (view.h - view.ch) / 2;
+}
+// ピンチを始めたとき、全体表示の小さいキャンバスなら、上下の空いている所まで広げる(戦場の見た目の位置は変えない)
+function expandCanvas() {
+  if (M.zoom !== 'all') return;
+  const mid = document.getElementById('mid');
+  const cw = Math.max(200, Math.floor(Math.min(mid.clientWidth - 16, 560))), ch = Math.max(200, Math.floor(mid.clientHeight - 4));
+  if (cw <= view.cw && ch <= view.ch) return;
+  const r0 = canvas.getBoundingClientRect();
+  view.cw = cw; view.ch = ch;
+  canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
+  canvas.width = Math.round(cw * view.dpr); canvas.height = Math.round(ch * view.dpr);
+  const r1 = canvas.getBoundingClientRect();
+  view.ox += r1.left - r0.left; view.oy += r1.top - r0.top;
+  M.zoom = 'pinch';
+  draw();
 }
 function setZoom(z) { M.zoom = z; view.pinched = false; save(); resize(); showInfo(); }
 // ---- ピンチで拡大(スマホ) ----
@@ -370,14 +385,16 @@ function setZoom(z) { M.zoom = z; view.pinched = false; save(); resize(); showIn
 // 拡大中は何もない所を1本指でドラッグして表示を動かす。「全体」で元に戻す
 const touches = new Map();
 let pinch = null;
-function updateZoomBtns() { document.getElementById('zoomBtns').classList.toggle('zoomed', M.zoom === 'left' || M.zoom === 'right' || !!view.pinched); }
+function updateZoomBtns() { document.getElementById('zoomBtns').classList.toggle('zoomed', M.zoom !== 'all' || !!view.pinched); }
 function pinchStart() {
   const [a, b] = [...touches.values()];
   const r = canvas.getBoundingClientRect();
   if (M.drag) { clearTimeout(M.drag.timer); M.drag = null; document.getElementById('ghost').style.display = 'none'; }
   if (M.hpDrag) { clearTimeout(M.hpDrag.timer); if (M.hpDrag.active) M.hp[M.hpDrag.s.key] = M.hpDrag.hp0; M.hpDrag = null; }
   M.pan = null; closeMenus();
-  const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+  expandCanvas();
+  const r2 = canvas.getBoundingClientRect();
+  const mx = (a.x + b.x) / 2 - r2.left, my = (a.y + b.y) / 2 - r2.top;
   pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, w0: view.w, fx: (mx + view.ox) / view.w, fy: (my + view.oy) / view.w };
 }
 function pinchMove() {
@@ -404,7 +421,14 @@ document.addEventListener('pointermove', (ev) => {
 const touchEnd = (ev) => {
   if (!touches.has(ev.pointerId)) return;
   touches.delete(ev.pointerId);
-  if (pinch) { ev.stopImmediatePropagation(); if (touches.size < 2) { pinch = null; M.pan = null; showInfo(); } }
+  if (pinch) {
+    ev.stopImmediatePropagation();
+    if (touches.size < 2) {
+      pinch = null; M.pan = null;
+      // 縮めて戦場が全部入る大きさまで戻したら、全体表示(元の大きさ)に戻す
+      if (M.zoom === 'pinch' && view.w <= Math.min(view.cw, view.ch / FIELD_H) * 1.03) setZoom('all'); else showInfo();
+    }
+  }
 };
 document.addEventListener('pointerup', touchEnd, true);
 document.addEventListener('pointercancel', touchEnd, true);
