@@ -76,6 +76,14 @@ a { color: var(--mine); }
 .tacsel { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
 .tacsel label { font-size: 11px; color: var(--muted); display: block; }
 
+/* SP / SQ / EB ゲージ(手札と戦場の間)。ゲージをタップかドラッグで値を変える */
+.gauges { width: 100%; max-width: 560px; display: grid; grid-template-columns: 1.25fr 1fr 0.8fr; gap: 8px; padding: 1px 10px; font-size: 10px; }
+.gauges .gg { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.gauges .gg > span:first-child { font-weight: 800; width: 18px; flex: none; }
+.gauges .bar { position: relative; flex: 1; height: 10px; background: #1b2633; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; touch-action: none; cursor: ew-resize; }
+.gauges .bar i { position: absolute; left: 0; top: 0; bottom: 0; }
+.gauges .bar b { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(0,0,0,.55); }
+.gauges .v { flex: none; min-width: 30px; text-align: right; font-variant-numeric: tabular-nums; color: #cfd8e3; }
 #mid { flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: center; padding: 2px 8px; }
 #fieldWrap { position: relative; }
 canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-touch-callout: none; }
@@ -203,7 +211,30 @@ body.desk #deckSheet .inner { height: 100%; max-height: none; border-radius: 0; 
 body.desk #info { display: block !important; left: auto !important; right: 0 !important; top: 0 !important; height: 100% !important; width: 372px !important;
   border-radius: 0; border-width: 0 0 0 2px; border-style: solid; background: var(--bg); text-shadow: none; padding: 12px 14px 16px; font-size: 12px; }
 body.desk #info .infotop { top: -12px; margin: -12px -14px 6px; padding: 10px 14px 6px; background: var(--bg); }
-body.desk #info .cardwrap { max-width: 260px; margin-left: auto; margin-right: auto; }
+body.desk #info .cardwrap { max-width: 168px; margin-left: auto; margin-right: auto; }
+/* PCの左右の欄は行間と余白を詰めて、スクロールが出にくいようにする */
+body.desk #deckSheet .inner { padding: 8px 12px 10px; font-size: 12px; }
+body.desk #deckSheet .note { font-size: 11px; line-height: 1.4; }
+body.desk #deckSheet .row { margin: 3px 0; gap: 6px; }
+body.desk #deckSheet .row[style] { margin-top: 6px !important; }
+body.desk #deckSheet .row label { font-size: 12px; }
+body.desk #deckSheet h2 { font-size: 13px; }
+body.desk #deckSheet select { font-size: 13px; padding: 3px 6px; }
+body.desk #deckSheet textarea { font-size: 12px; height: 38px; margin-top: 3px !important; }
+body.desk #deckSheet button { padding: 3px 8px; font-size: 12px; }
+body.desk #deckSheet .err { min-height: 0; font-size: 11px; }
+body.desk #deckSheet .tacsel { gap: 4px; margin-top: 2px; }
+body.desk #deckSheet .tacsel label { font-size: 10px; line-height: 1.3; }
+body.desk .pv { grid-template-columns: 24px 1fr auto; gap: 5px; padding: 1px 3px; margin-top: 2px; font-size: 10.5px; line-height: 1.22; }
+body.desk .pv img { width: 24px; height: 24px; }
+body.desk .pv .st { font-size: 9.5px; }
+body.desk #howtoBtn2 { margin-top: 6px !important; padding: 4px; }
+body.desk #info { line-height: 1.35; font-size: 11.5px; padding: 8px 12px 12px; }
+body.desk #info .infotop { top: -8px; margin: -8px -12px 4px; padding: 6px 12px 4px; }
+body.desk #info .sec { margin-top: 2px; }
+body.desk #info .sec > span:first-child { font-size: 10.5px; }
+body.desk #info .head { margin-top: 2px; }
+body.desk #info .cardwrap { margin-top: 4px; }
 body.desk #info .empty { color: var(--muted); font-size: 13px; line-height: 1.8; padding-top: 30vh; text-align: center; }
 body.desk .tc { height: 78px; }
 body.desk canvas#field { cursor: default; }
@@ -239,7 +270,9 @@ body.desk canvas#field { cursor: default; }
   </div>
   <div class="tray-label"><span class="cpu">相手 <b id="pct1"></b></span><span class="tacs" id="tacs1"></span></div>
   <div class="tray cpu" id="tray1"></div>
+  <div class="gauges cpu" id="gauge1"></div>
   <div id="mid"><div id="fieldWrap"><canvas id="field"></canvas><div id="fxPanel"></div><button id="zoomReset" type="button">全体</button></div></div>
+  <div class="gauges mine" id="gauge0"></div>
   <div class="tray-label"><span class="mine">自分 <b id="pct0"></b></span><span class="tacs" id="tacs0"></span></div>
   <div class="tray mine" id="tray0"></div>
 </div>
@@ -311,6 +344,7 @@ body.desk canvas#field { cursor: default; }
     <li>拠点と戦艦、戦艦の横のコスト(右)と残り時間 TIME(左)は、<b>左右にドラッグ</b>で増減します。<b>ダブルタップ</b>で元の値に戻ります。</li>
     <li>防衛のユニットからは、守っている拠点(所属コートの拠点。壊れていれば戦艦)へ<b>緑の点線の矢印</b>と守る範囲の円が出ます。円に敵が入るとその敵にロックし直します。守る拠点は詳細の「所属コート」で切り替わります。</li>
     <li>スマホは戦場を<b>2本指で広げると拡大</b>できます(最大3倍)。拡大中は何もない所を1本指でドラッグすると表示が動きます。右上の「全体」で戻ります。</li>
+    <li>手札と戦場の間の<b>SP / SQ / EB ゲージ</b>は、タップかドラッグで値を合わせられます。発動メニューでは、ゲージが足りない戦術技に「不足」と出ます。</li>
     <li>上の<b>ダメ計</b>で、今のロック関係のまま何サイクル(全員が1発ずつ当てる間)で落ちるかを、相手ごとに見られます。</li>
     <li>拠点と戦艦を<b>少し長押し</b>すると「破壊する」「満タンに戻す」を選べます。拠点が壊れると、ロックの向きも変わります。</li>
     <li>ロックの矢印の途中の数字は、狙っている相手への1発のダメージ(推定)です。黄色は相性有利、灰色は不利。詳細の上部にも武器ごと・戦術技の対ユニット/対拠点ダメージ、ロックの欄に撃破まで何発かが出ます。</li>
@@ -353,6 +387,7 @@ const TERRAIN_JA = { ground: '地上', space: '宇宙', desert: '砂漠', water:
 const STORE = 'abds_tacmap';
 
 const M = {
+  gauges: [{ sp: 0, sq: 0, eb: 0 }, { sp: 0, sq: 0, eb: 0 }], // SPゲージ(0〜SP_MAX、0.5刻み)、SQゲージ(0〜100%)、EBレベル(0〜3)
   fx: [], preview: null, // スキル発動の効果と表示(下の「スキルの発動」)
   decks: [null, null],   // { cards, src }
   units: [[], []],       // buildDeck の units
@@ -375,7 +410,7 @@ function img(n) {
 function save() {
   try {
     localStorage.setItem(STORE, JSON.stringify({
-      decks: M.decks, tokens: M.tokens, terrain: M.terrain, label: M.label, showLock: M.showLock, hp: M.hp, tacUsed: M.tacUsed,
+      decks: M.decks, tokens: M.tokens, terrain: M.terrain, label: M.label, showLock: M.showLock, hp: M.hp, tacUsed: M.tacUsed, gauges: M.gauges,
     }));
   } catch { /* プライベートモードなど */ }
 }
@@ -738,6 +773,15 @@ const structMult = (attType, defended) => P.STRUCT_DAMAGE * (attType === '制圧
 const weaponRaw = (u, w) => u.stats[w.kind] * P.DAMAGE_PER_ATK;
 // 交戦で主に使う武器(攻撃力の高い方)。バトルシミュの engageReach と同じ選び方
 const mainAttack = (u) => u.weapons.reduce((a, w) => (u.stats[w.kind] > u.stats[a.kind] ? w : a), u.weapons[0]);
+// 距離 d で使う武器: メインの射程内ならメイン、メインは届かずサブが届けばサブ。どちらも届かなければ、先に届く方(射程の長い方)
+function weaponAt(u, d) {
+  const main = u.weapons.find((w) => w.slot === 'main') || u.weapons[0];
+  const sub = u.weapons.find((w) => w.slot === 'sub');
+  if (d <= main.reach) return main;
+  if (sub && d <= sub.reach) return sub;
+  return sub && sub.reach > main.reach ? sub : main;
+}
+const WEAPON_JP = { main: 'メイン', sub: 'サブ' };
 const rd = (v) => Math.max(1, Math.round(v));
 const abilityRaw = (u, ms = 1, rs = 1) => Math.max(u.stats.melee * ms, u.stats.ranged * rs) * P.DAMAGE_PER_ATK * 1.5;
 
@@ -775,7 +819,7 @@ function computeLocks(placed) {
     if (!tg) { out.push({ from: u.tok, def: u.def, target: null, guard }); continue; }
     const d = Math.hypot(tg.x - u.x, tg.y - u.y) - (tg.radius || 0);
     // ロック先への1発と、撃破まで何発か(相手の今の耐久/HPで)
-    const w = mainAttack(u.def);
+    const w = weaponAt(u.def, d);
     const defended = tg.isStruct && E.isDefended(st, tg);
     // 発動中の強化/弱体(スキル発動で付けたもの)も掛ける
     const base = weaponRaw(u.def, w) * fxMult(side, u.tok.slot, w.kind);
@@ -853,6 +897,47 @@ function drawLock(lk) {
   ctx.restore();
 }
 
+// ================= SP / SQ / EB ゲージ =================
+// 手で合わせる目安のゲージ。発動メニューで、ゲージが足りない戦術技に「不足」と出す(発動はできる)
+const GAUGE_DEF = {
+  sp: { label: 'SP', max: () => P.SP_MAX, step: 0.5, col: '#c9a6ff', seg: () => P.SP_MAX, fmt: (v) => `${v}/${P.SP_MAX}` },
+  sq: { label: 'SQ', max: () => P.SQ_MAX, step: 5, col: '#ff5fd8', seg: () => 4, fmt: (v) => `${v}%` },
+  eb: { label: 'EB', max: () => P.EB_MAX, step: 1, col: '#ff9d3d', seg: () => P.EB_MAX, fmt: (v) => `Lv${v}` },
+};
+function renderGauges() {
+  for (const side of [0, 1]) {
+    const el = document.getElementById('gauge' + side);
+    if (!el) continue;
+    const g = M.gauges[side];
+    el.innerHTML = Object.entries(GAUGE_DEF).map(([k, d]) => {
+      const max = d.max(), n = d.seg();
+      const ticks = Array.from({ length: n - 1 }, (_, i) => `<b style="left:${(i + 1) / n * 100}%"></b>`).join('');
+      return `<div class="gg"><span style="color:${d.col}">${d.label}</span><span class="bar" data-side="${side}" data-k="${k}"><i style="width:${g[k] / max * 100}%;background:${d.col}"></i>${ticks}</span><span class="v">${d.fmt(g[k])}</span></div>`;
+    }).join('');
+    el.querySelectorAll('.bar').forEach((bar) => {
+      const set = (ev) => {
+        const r = bar.getBoundingClientRect(), d = GAUGE_DEF[bar.dataset.k];
+        const v = Math.round(Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * d.max() / d.step) * d.step;
+        if (M.gauges[side][bar.dataset.k] !== v) { M.gauges[side][bar.dataset.k] = v; renderGauges(); }
+      };
+      bar.onpointerdown = (ev) => {
+        ev.preventDefault(); set(ev);
+        const mv = (e) => { if (e.pointerId === ev.pointerId) set(e); };
+        const up = (e) => { if (e.pointerId !== ev.pointerId) return; document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); save(); };
+        document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+      };
+    });
+  }
+}
+// 発動メニューに出す、ゲージが足りるかどうか
+function gaugeNote(side, u, id) {
+  const g = M.gauges[side];
+  if (id === 'SP' || id === 'UT') return g.sp >= u.sp.cost ? '' : ` (SP不足 ${g.sp}/${u.sp.cost})`;
+  if (id === 'EB') return g.eb >= (u.sp.eb.level || 0) && g.sp >= u.sp.cost ? '' : ` (${g.eb < (u.sp.eb.level || 0) ? `EB Lv${u.sp.eb.level}必要` : `SP不足`})`;
+  if (id === 'SQ') return g.sq >= P.SQ_MAX ? '' : ` (SQ ${g.sq}%)`;
+  return '';
+}
+
 // ================= ダメ計(今のロック関係で何サイクルで落ちるか) =================
 // 1サイクル = ロックしている全員が通常攻撃を1発ずつ当てる間(攻撃間隔 ATTACK_INTERVAL 秒)。射程内のユニットだけで数え、
 // 射程外のユニットが届いた場合と、戦術技を1回ずつ先に撃った場合も出す。数値はすべて推定
@@ -890,7 +975,7 @@ function calcHtml() {
       if (sp && per) lines.push(`<div>戦術技を1回ずつ先に撃つと(SP ${sp}) → <b>${c2}サイクル</b>(約${sec(c2)}秒)</div>`);
       if (out.length) lines.push(`<div class="out">射程外の${out.length}体も届いたら 1サイクル ${all} → ${c3}サイクル(約${sec(c3)}秒)</div>`);
     }
-    const at = g.list.map((l) => `${esc(l.def.msName)} <b>-${l.per}</b>${l.adv > 1 ? '(有利)' : l.adv < 1 ? '(不利)' : ''}${l.defended ? '(防衛中)' : ''}${l.inRange ? '' : ' <span class="out">射程外</span>'}${spHitOn(l) ? ` / SP -${spHitOn(l)}` : ''}`).join('<br>');
+    const at = g.list.map((l) => `${esc(l.def.msName)} <span class="out">${WEAPON_JP[l.weapon.slot] || ''}</span> <b>-${l.per}</b>${l.adv > 1 ? '(有利)' : l.adv < 1 ? '(不利)' : ''}${l.defended ? '(防衛中)' : ''}${l.inRange ? '' : ' <span class="out">射程外</span>'}${spHitOn(l) ? ` / SP -${spHitOn(l)}` : ''}`).join('<br>');
     return `<div class="tg"><div class="hd"><span>${esc(g.label)}</span><span class="muted">${g.struct ? '耐久' : 'HP'} ${g.hp}</span></div>${lines.join('')}<div class="at">${at}</div></div>`;
   };
   const list = [...groups.values()];
@@ -966,7 +1051,7 @@ function openUnitMenu(t, x, y) {
   const mine = M.fx.filter((f) => f.owner.side === t.side && f.owner.slot === t.slot);
   m.innerHTML = `<div class="ttl">${esc(u.msName)}</div>`
     + `<button data-act="info">詳細を見る</button>`
-    + skillItems(u).map((it) => `<button data-act="${it.id}" style="border-left:3px solid ${it.col}">${esc(it.label)}</button>`).join('')
+    + skillItems(u).map((it) => { const note = gaugeNote(t.side, u, it.id); return `<button data-act="${it.id}" style="border-left:3px solid ${it.col}${note ? ';opacity:.6' : ''}">${esc(it.label)}${note ? `<small style="color:#ff8a9b">${esc(note)}</small>` : ''}</button>`; }).join('')
     + mine.map((f) => `<button data-act="tg:${esc(f.id)}" style="border-left:3px solid ${f.on !== false ? '#68efbd' : '#55606d'}">発動中 ${f.on !== false ? 'ON' : 'OFF'}: ${esc(f.name)}</button>`).join('')
     + (mine.length ? `<button data-act="clearfx" class="danger">このユニットの効果を消す(${mine.length})</button>` : '')
     + `<button data-act="cancel">やめる</button>`;
@@ -1022,10 +1107,7 @@ function activateSkill(t, id) {
     // 射程内の相手に、届く武器のうち一番ダメージが大きいもので
     name = '通常攻撃';
     reach = maxReach(u);
-    const best = (d) => u.weapons.filter((w) => d <= w.reach).reduce((a, w) => {
-      const v = weaponRaw(u, w) * fxMult(t.side, t.slot, w.kind);
-      return !a || v > a.v ? { w, v } : a;
-    }, null);
+    const best = (d) => { const w = weaponAt(u, d); return d <= w.reach ? { w, v: weaponRaw(u, w) * fxMult(t.side, t.slot, w.kind) } : null; };
     for (const e of foes) { const b = best(dist(e)); if (b) hits.push(hitOf(e, vsUnit(b.v, e))); }
     for (const s of structs) { const b = best(dist(s)); if (b) hits.push(hitOf(s, vsStruct(b.v, s))); }
   } else if (['SP', 'EB', 'SQ', 'UT'].includes(id)) {
@@ -1769,7 +1851,7 @@ function showInfo() {
     const by = M.locks.filter((lk) => !lk.struct && lk.target && lk.target.side === side && lk.target.slot === slot);
     const lockTxt = !mine ? '-' : !mine.target ? '待機(守る拠点に近づいた敵がいない)'
       : `${esc(mine.label)}(${mine.inRange ? '射程内' : '射程外、近づいて攻撃'} / 射程${Math.max(0, rangeOf(mine.dist)).toFixed(1)}相当)`
-        + `<br>1発 <b>${mine.per}</b>${mine.adv > 1 ? '(有利)' : mine.adv < 1 ? '(不利)' : ''}${mine.defended ? '(防衛中で軽減)' : ''}`
+        + `<br>${WEAPON_JP[mine.weapon.slot] || ''}(${mine.weapon.kind === 'ranged' ? '遠' : '近'})で1発 <b>${mine.per}</b>${mine.adv > 1 ? '(有利)' : mine.adv < 1 ? '(不利)' : ''}${mine.defended ? '(防衛中で軽減)' : ''}`
         + ` / ${mine.struct ? '残り耐久' : 'HP'} ${mine.hp} → 撃破まで約${mine.hits}発(約${Math.round(mine.hits * P.ATTACK_INTERVAL)}秒)`;
     const ln = laneOf(t);
     parts.push(sec('所属コート', `<span class="lanesw"><button data-lane="0" class="${ln === 0 ? 'on' : ''}">左</button><button data-lane="1" class="${ln === 1 ? 'on' : ''}">右</button></span>`
@@ -2037,6 +2119,7 @@ function setToggle(id, on) { document.getElementById(id).classList.toggle('on', 
     M.showLock = saved.showLock !== false;
     if (saved.hp && typeof saved.hp === 'object') M.hp = saved.hp;
     if (saved.tacUsed && typeof saved.tacUsed === 'object') M.tacUsed = saved.tacUsed;
+    if (Array.isArray(saved.gauges) && saved.gauges.length === 2) M.gauges = saved.gauges;
   }
   // 初回: 自分は編集中/保存/サンプルの先頭、相手はランダム
   if (!M.decks[0]) { const first = deckSources()[0]; M.decks[0] = pickDeck(0, first.id); }
@@ -2067,9 +2150,10 @@ function setToggle(id, on) { document.getElementById(id).classList.toggle('on', 
   // 名前とゲージ → 名前だけ → なし の順に切り替え
   document.getElementById('nameBtn').onclick = () => { M.label = { full: 'name', name: 'none', none: 'full' }[M.label]; setLabelBtn(); save(); draw(); };
   // 全て戻す: ユニットを手札に戻し、拠点/戦艦の耐久を満タン、コストを15に戻す
-  document.getElementById('clearBtn').onclick = () => { M.tokens = []; M.sel = null; M.hp = {}; M.fx = []; M.preview = null; renderFxPanel(); save(); refreshTrays(); updatePct(); draw(); showInfo(); };
+  document.getElementById('clearBtn').onclick = () => { M.tokens = []; M.sel = null; M.hp = {}; M.fx = []; M.preview = null; M.gauges = [{ sp: 0, sq: 0, eb: 0 }, { sp: 0, sq: 0, eb: 0 }]; renderGauges(); renderFxPanel(); save(); refreshTrays(); updatePct(); draw(); showInfo(); };
   updatePct();
   resize();
+  renderGauges();
   showInfo(); // PCでは右の欄に案内を出す
 })();
 </script>
