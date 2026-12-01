@@ -98,6 +98,8 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
 #fxPanel .dmgv { color: #ffd54a; }
 #fxPanel .fx { margin-top: 3px; padding-top: 3px; border-top: 1px solid #22303e; }
 #fxPanel .fx > button { float: right; padding: 0 7px; font-size: 10px; margin-left: 4px; }
+#fxPanel .fx > button.on { border-color: var(--mine); color: var(--mine); }
+#fxPanel .fx.off { opacity: .6; }
 #fxPanel .fu { color: #dfe7ef; }
 #fxPanel .tag { display: inline-block; padding: 0 5px; border: 1px solid #c9a6ff; color: #c9a6ff; border-radius: 4px; font-size: 10px; }
 #fxPanel .win { color: #cfe8ff; }
@@ -292,9 +294,12 @@ body.desk canvas#field { cursor: default; }
   <h3><span class="n">4</span>拠点・戦艦・コスト・残り時間</h3>
   <ul>
     <li>拠点と戦艦、戦艦の横のコスト(右)と残り時間 TIME(左)は、<b>左右にドラッグ</b>で増減します。<b>ダブルタップ</b>で元の値に戻ります。</li>
+    <li>防衛のユニットからは、守っている拠点(所属コートの拠点。壊れていれば戦艦)へ<b>緑の点線の矢印</b>と守る範囲の円が出ます。円に敵が入るとその敵にロックし直します。守る拠点は詳細の「所属コート」で切り替わります。</li>
     <li>拠点と戦艦を<b>少し長押し</b>すると「破壊する」「満タンに戻す」を選べます。拠点が壊れると、ロックの向きも変わります。</li>
     <li>ロックの矢印の途中の数字は、狙っている相手への1発のダメージ(推定)です。黄色は相性有利、灰色は不利。詳細の上部にも武器ごと・戦術技の対ユニット/対拠点ダメージ、ロックの欄に撃破まで何発かが出ます。</li>
     <li>戦場のユニットを<b>長押し</b>(PCは右クリック)するとメニューが出ます。「詳細を見る」のほか、通常攻撃・戦術技(EB/SQUAD SP/UNITED SP)・MSアビリティ・PLスキルを<b>発動</b>できます。射程と当たる相手、1発のダメージ(推定)が戦場に出ます。拠点の耐久は減らないので、必要なら自分でドラッグして減らしてください。</li>
+    <li>誘導(ターゲットを自身に集める)や隠密(ロックオンされない)のスキルを発動すると、ロック先が選び直されます。</li>
+    <li>発動した効果には「発動中 ON/OFF」があり、下の欄かユニットのメニューで切り替えられます。OFFにするとダメージとロックに掛かりません。</li>
     <li>攻撃力アップなどの効果はユニットに紫の点線(弱体は灰色)が付き、ロックのダメージにも掛かります。下の欄に、効果時間中に通常攻撃で与えるダメージの合計(効果なしとの差)が出ます。「消す」で効果を外します。</li>
     <li>ユニットの右上の<b>左/右</b>は所属コートです。ロックは同じコートの敵ユニットにだけ向きます。置いた位置で決まり、詳細の「所属コート」で切り替えられます(切り替えると黄色)。</li>
   </ul>
@@ -542,7 +547,7 @@ function draw() {
   const selT = M.sel && placed.find((t) => t.side === M.sel.side && t.slot === M.sel.slot);
   if (selT) drawSelRanges(selT);
   M.dmgLabels = [];
-  if (M.showLock) for (const lk of M.locks) drawLock(lk);
+  if (M.showLock) { for (const lk of M.locks) drawGuard(lk); for (const lk of M.locks) drawLock(lk); }
   drawPreview();
   for (const t of placed) drawFxMarks(t);
   for (const t of placed) drawToken(t);
@@ -673,7 +678,7 @@ function computeLocks(placed) {
     summons: [],
     units: placed.filter((t) => t.side === side && unitOf(side, t.slot)).map((t) => {
       const lane = laneOf(t);
-      return { side, x: t.x, y: t.y, def: unitOf(side, t.slot), buffs: [], state: 'field', lane, defendLane: lane, tok: t };
+      return { side, x: t.x, y: t.y, def: unitOf(side, t.slot), buffs: fxBuffs(side, t.slot), state: 'field', lane, defendLane: lane, tok: t };
     }),
   }));
   const st = { structs, sides };
@@ -682,7 +687,13 @@ function computeLocks(placed) {
     // ロックは同じコートの敵ユニットにだけ向ける(左のコートから右のコートのユニットは狙わない。逆も同じ)
     const laneSt = { structs, sides: sides.map((sd, i) => (i === side ? sd : { ...sd, units: sd.units.filter((e) => e.lane === u.lane) })) };
     const tg = E.chooseTarget(laneSt, u);
-    if (!tg) { out.push({ from: u.tok, def: u.def, target: null }); continue; }
+    // 防衛が守る拠点(自分のレーンの拠点、壊れていれば戦艦)と、守る範囲の中心(バトルシミュの defendPoint と同じ)
+    let guard = null;
+    if (u.def.ptype === '防衛') {
+      const gs = E.laneTarget(st, side, u.defendLane);
+      if (gs) guard = { s: gs, x: gs.x, y: gs.y + (side === 0 ? -1 : 1) * 0.05 };
+    }
+    if (!tg) { out.push({ from: u.tok, def: u.def, target: null, guard }); continue; }
     const d = Math.hypot(tg.x - u.x, tg.y - u.y) - (tg.radius || 0);
     // ロック先への1発と、撃破まで何発か(相手の今の耐久/HPで)
     const w = mainAttack(u.def);
@@ -691,10 +702,35 @@ function computeLocks(placed) {
     const base = weaponRaw(u.def, w) * fxMult(side, u.tok.slot, w.kind);
     const per = rd(base * (tg.isStruct ? structMult(u.def.ptype, defended) * fxMult(side, u.tok.slot, 'struct') : typeMult(u.def.ptype, tg.def.ptype) * fxMult(tg.side, tg.tok.slot, 'guard')));
     const hp = tg.isStruct ? tg.hp : tg.def.stats.hp;
-    out.push({ from: u.tok, def: u.def, target: tg.isStruct ? tg : tg.tok, struct: !!tg.isStruct, label: tg.isStruct ? (tg.side === 0 ? '自分の' : '相手の') + tg.label : tg.def.msName, inRange: d <= maxReach(u.def), dist: d,
+    out.push({ from: u.tok, def: u.def, guard, target: tg.isStruct ? tg : tg.tok, struct: !!tg.isStruct, label: tg.isStruct ? (tg.side === 0 ? '自分の' : '相手の') + tg.label : tg.def.msName, inRange: d <= maxReach(u.def), dist: d,
       per, perNoFx: rd(weaponRaw(u.def, w) * (tg.isStruct ? structMult(u.def.ptype, defended) : typeMult(u.def.ptype, tg.def.ptype))), hp, hits: hp > 0 ? Math.ceil(hp / per) : 0, weapon: w, defended, adv: tg.isStruct ? 1 : typeMult(u.def.ptype, tg.def.ptype) });
   }
   return out;
+}
+
+// 防衛: 守っている拠点(壊れていれば戦艦)へ緑の点線の矢印と、守る範囲の円。円に敵が入るとその敵にロックし直す
+function drawGuard(lk) {
+  const g = lk.guard, f = lk.from;
+  if (!g) return;
+  const rel = !M.sel || (M.sel.side === f.side && M.sel.slot === f.slot);
+  ctx.save();
+  ctx.globalAlpha = rel ? 0.9 : 0.3;
+  ctx.strokeStyle = '#3ddc84'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 4]);
+  ctx.beginPath(); ctx.arc(X(g.x), Y(g.y), X(P.DEFENSE_LEASH), 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(61,220,132,0.04)'; ctx.fill();
+  const x0 = X(f.x), y0 = Y(f.y), x1 = X(g.s.x), y1 = Y(g.s.y);
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  const r0 = tokenR() + 4, r1 = X(P.STRUCT_RADIUS[g.s.kind]) * 1.3 + 4;
+  if (len > r0 + r1) {
+    const ux = (x1 - x0) / len, uy = (y1 - y0) / len;
+    const sx = x0 + ux * r0, sy = y0 + uy * r0, ex = x1 - ux * r1, ey = y1 - uy * r1;
+    ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#3ddc84';
+    ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - ux * 8 - uy * 4.5, ey - uy * 8 + ux * 4.5); ctx.lineTo(ex - ux * 8 + uy * 4.5, ey - uy * 8 - ux * 4.5); ctx.closePath(); ctx.fill();
+    if (rel && !lk.target) M.dmgLabels.push({ sx, sy, ex, ey, ux, uy, txt: '守', col: '#3ddc84', side: f.side });
+  }
+  ctx.restore();
 }
 
 // ロックの矢印: 射程内なら実線、射程外(近づいている途中)なら点線。選んだユニットに関係する矢印は太く
@@ -746,10 +782,17 @@ M.fx = M.fx || []; // [{ id, owner:{side,slot}, name, dur, buffs:[{side,slot,sta
 M.preview = M.preview || null; // { owner:{side,slot}, mode, name, reach, hits:[{x,y,r,per,struct,label}] }
 const fxMult = (side, slot, stat) => {
   let m = 1;
-  for (const f of M.fx) for (const b of f.buffs) if (b.side === side && b.slot === slot && b.stat === stat) m *= b.mult;
+  for (const f of M.fx) if (f.on !== false) for (const b of f.buffs) if (b.side === side && b.slot === slot && b.stat === stat) m *= b.mult;
   return m;
 };
-const STAT_SHORT = { ranged: '遠攻', melee: '近攻', sp: 'SP威力', struct: '対拠点', guard: '被ダメ', mobility: '機動' };
+// 誘導(ターゲットを自身に集める)と隠密(ロックオンされない)。発動中(ON)の効果だけ、ロック先の選び直しに使う
+const TARGETING = ['taunt', 'stealth'];
+const fxBuffs = (side, slot) => {
+  const out = [];
+  for (const f of M.fx) if (f.on !== false) for (const b of f.buffs) if (b.side === side && b.slot === slot && TARGETING.includes(b.stat)) out.push({ stat: b.stat });
+  return out;
+};
+const STAT_SHORT = { ranged: '遠攻', melee: '近攻', sp: 'SP威力', struct: '対拠点', guard: '被ダメ', mobility: '機動', taunt: '誘導', stealth: '隠密' };
 
 // computeLocks と同じ形の戦場(エンジンの関数に渡す)
 function fieldState() {
@@ -760,7 +803,7 @@ function fieldState() {
   });
   const sides = [0, 1].map((side) => ({
     summons: [],
-    units: placed.filter((t) => t.side === side).map((t) => ({ side, x: t.x, y: t.y, def: unitOf(side, t.slot), buffs: [], state: 'field', lane: laneOf(t), defendLane: laneOf(t), tok: t })),
+    units: placed.filter((t) => t.side === side).map((t) => ({ side, x: t.x, y: t.y, def: unitOf(side, t.slot), buffs: fxBuffs(side, t.slot), state: 'field', lane: laneOf(t), defendLane: laneOf(t), tok: t })),
   }));
   return { structs, sides };
 }
@@ -788,12 +831,14 @@ function openUnitMenu(t, x, y) {
   m.innerHTML = `<div class="ttl">${esc(u.msName)}</div>`
     + `<button data-act="info">詳細を見る</button>`
     + skillItems(u).map((it) => `<button data-act="${it.id}" style="border-left:3px solid ${it.col}">${esc(it.label)}</button>`).join('')
+    + mine.map((f) => `<button data-act="tg:${esc(f.id)}" style="border-left:3px solid ${f.on !== false ? '#68efbd' : '#55606d'}">発動中 ${f.on !== false ? 'ON' : 'OFF'}: ${esc(f.name)}</button>`).join('')
     + (mine.length ? `<button data-act="clearfx" class="danger">このユニットの効果を消す(${mine.length})</button>` : '')
     + `<button data-act="cancel">やめる</button>`;
   m.querySelectorAll('button').forEach((b) => { b.onclick = () => {
     const a = b.dataset.act;
     closeUnitMenu();
     if (a === 'info') { M.sel = { side: t.side, slot: t.slot }; M.selTac = null; refreshTrays(); draw(); showInfo(); return; }
+    if (a.startsWith('tg:')) { const f = M.fx.find((x) => x.id === a.slice(3)); if (f) f.on = f.on === false; renderFxPanel(); draw(); showInfo(); return; }
     if (a === 'clearfx') { M.fx = M.fx.filter((f) => !mine.includes(f)); M.preview = null; renderFxPanel(); draw(); showInfo(); return; }
     if (a !== 'cancel') activateSkill(t, a);
   }; });
@@ -874,6 +919,12 @@ function activateSkill(t, id) {
   } else if (id === 'PL') {
     name = u.skill.name; actions = u.skill.actions;
   }
+  // 誘導/隠密: 効果文に「ターゲットを自身に」「ロックオンされなくなる」があれば、自身に付ける(ロック先が選び直される)
+  const descOf = id === 'AB' ? u.ability.description : id === 'PL' ? u.skill.effectText : ['SP', 'EB', 'SQ', 'UT'].includes(id) ? ((id === 'SP' ? u.sp : id === 'EB' ? u.sp.eb : id === 'SQ' ? u.sp.squad : u.sp.united).description || '') : '';
+  const extra = [];
+  if (/ターゲットを自身に/.test(descOf) || (id === 'AB' && u.ability.kind === 'taunt')) extra.push({ type: 'buff', scope: 'self', stat: 'taunt', mult: 1 });
+  if ((/ロックオンされなくなる/.test(descOf) && !/デコイ/.test(descOf)) || (id === 'AB' && u.ability.kind === 'stealth')) extra.push({ type: 'buff', scope: 'self', stat: 'stealth', mult: 1 });
+  actions = actions.concat(extra);
   // 強化/弱体を M.fx に入れる(同じユニットの同じスキルは掛け直し)
   const buffs = [];
   let fxDur = null;
@@ -885,7 +936,7 @@ function activateSkill(t, id) {
   }
   const fxId = `${t.side}:${t.slot}:${id}`;
   M.fx = M.fx.filter((f) => f.id !== fxId);
-  if (buffs.length) M.fx.push({ id: fxId, owner: { side: t.side, slot: t.slot }, name, mode: id, dur: fxDur, buffs });
+  if (buffs.length) M.fx.push({ id: fxId, owner: { side: t.side, slot: t.slot }, name, mode: id, dur: fxDur, buffs, on: true });
   // 届かなかったときは、一番近い相手までの距離を出す
   let nearest = null;
   if (!hits.length && reach) for (const x of foes.concat(structs)) { const d = dist(x); if (!nearest || d < nearest.d) nearest = { d, label: x.isStruct ? (x.side === 0 ? '自分の' : '相手の') + x.label : x.def.msName }; }
@@ -913,7 +964,7 @@ function renderFxPanel() {
     const col = pv.mode === 'normal' ? '#fff' : pv.mode === 'PL' ? '#7fd4ff' : MODE_COL[pv.mode];
     lines.push(`<div class="fh"><b style="color:${col}">${esc(pv.name)}</b> <span class="muted">${esc(u ? u.msName : '')}</span></div>`);
     if (pv.hits.length) lines.push('<div>' + pv.hits.map((h) => `${esc(h.label)} <b class="dmgv">-${h.per}</b>`).join(' / ') + '</div>');
-    else if (pv.mode !== 'PL' && !(pv.mode === 'AB' && !pv.fxId)) lines.push(`<div class="muted">射程内に相手がいません${pv.nearest ? `(射程${Math.round(rangeOf(pv.reach))}、一番近い ${esc(pv.nearest.label)} は射程${Math.max(0, rangeOf(pv.nearest.d)).toFixed(1)}相当)` : ''}</div>`);
+    else if (pv.mode !== 'PL' && !(pv.mode === 'AB' && !(u && u.ability && u.ability.damage))) lines.push(`<div class="muted">射程内に相手がいません${pv.nearest ? `(射程${Math.round(rangeOf(pv.reach))}、一番近い ${esc(pv.nearest.label)} は射程${Math.max(0, rangeOf(pv.nearest.d)).toFixed(1)}相当)` : ''}</div>`);
     if (pv.ability) lines.push(`<div class="muted">${esc(pv.ability)}</div>`);
   }
   // 発動中の効果と、効果時間中の通常攻撃のダメージ(効果は1行ずつ。ダメージはそのユニットにかかっている効果すべて込み)
@@ -926,18 +977,20 @@ function renderFxPanel() {
       const [sd, sl] = k.split(':').map(Number);
       const bu = unitOf(sd, sl);
       if (!bu) continue;
-      const eff = bs.map((b) => `${STAT_SHORT[b.stat] || b.stat}x${b.mult.toFixed(2)}`).join(' ');
+      const eff = bs.map((b) => (TARGETING.includes(b.stat) ? STAT_SHORT[b.stat] : `${STAT_SHORT[b.stat] || b.stat}x${b.mult.toFixed(2)}`)).join(' ');
       let wd = bs.some((b) => ['ranged', 'melee', 'struct'].includes(b.stat)) ? windowDamage(sd, sl, f.dur) : null;
       if (wd && wd.total === wd.base) wd = null; // 今のロック先へのダメージが変わらない効果(使わない方の攻撃力など)は出さない
       const diff = wd ? wd.total - wd.base : 0;
       parts.push(`<span class="fu">${esc(short(bu.msName))} ${eff}`
         + (wd ? ` <span class="win">→ ${f.dur}秒で${esc(short(wd.lk.label))}へ約${wd.n}発 <b>${wd.total}</b>(${diff > 0 ? '+' : ''}${diff})</span>` : '') + '</span>');
     }
-    lines.push(`<div class="fx"><button data-fx="${esc(f.id)}">消す</button><span class="tag">${f.dur}秒</span> <b>${esc(short(f.name))}</b> ${parts.join(' / ')}</div>`);
+    const on = f.on !== false;
+    lines.push(`<div class="fx${on ? '' : ' off'}"><button data-fx="${esc(f.id)}">消す</button><button data-tg="${esc(f.id)}" class="${on ? 'on' : ''}">発動中 ${on ? 'ON' : 'OFF'}</button><span class="tag">${f.dur}秒</span> <b>${esc(short(f.name))}</b> ${on ? parts.join(' / ') : '<span class="muted">(OFF: ダメージとロックに掛けていません)</span>'}</div>`);
   }
   el.innerHTML = `<button class="x" data-close="1">閉じる</button>` + lines.join('');
   el.style.display = 'block';
   el.querySelector('[data-close]').onclick = () => { M.preview = null; if (!M.fx.length) el.style.display = 'none'; else renderFxPanel(); draw(); };
+  el.querySelectorAll('[data-tg]').forEach((b) => { b.onclick = () => { const f = M.fx.find((x) => x.id === b.dataset.tg); if (f) f.on = f.on === false; renderFxPanel(); draw(); showInfo(); }; });
   el.querySelectorAll('[data-fx]').forEach((b) => { b.onclick = () => { M.fx = M.fx.filter((f) => f.id !== b.dataset.fx); if (M.preview && M.preview.fxId === b.dataset.fx) M.preview = null; renderFxPanel(); draw(); showInfo(); }; });
 }
 
@@ -972,7 +1025,7 @@ function drawPreview() {
 function drawFxMarks(t) {
   let up = false, down = false;
   for (const f of M.fx) for (const b of f.buffs) {
-    if (b.side !== t.side || b.slot !== t.slot) continue;
+    if (f.on === false || b.side !== t.side || b.slot !== t.slot) continue;
     const good = b.stat === 'guard' ? b.mult < 1 : b.mult >= 1;
     if (good) up = true; else down = true;
   }
