@@ -7,25 +7,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script>
-// One-time cache purge: only runs if old SW caches exist
-(function(){
-  var KEY='abds_cache_v31';
-  if(!localStorage.getItem(KEY)){
-    localStorage.setItem(KEY,'1');
-    if('caches' in window){
-      caches.keys().then(function(k){
-        if(k.length>0){
-          k.forEach(function(n){caches.delete(n)});
-          if('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(w){w.unregister()})});
-          if(window.indexedDB){try{indexedDB.deleteDatabase('abds-pwa-v1')}catch(e){}}
-          location.reload();
-        }
-      });
-    }
-  }
-})();
-</script>
-<script>
 // AC版の保存キー移行(1回だけ): AB版と同じキーで持っていた画面設定を acds_* に写す。
 // AB版の値は消さない。文字サイズとライトモードは同じサイト内で揃っている方が自然なので共有のまま。
 (function(){
@@ -40,9 +21,7 @@
 <script>(function(){var v=localStorage.getItem('acds_viewMode');if(v==='desktop')return;if(v==='mobile'){location.replace('./mobile.html'+location.search+location.hash);return;}if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)&&!(location.hash&&location.hash.includes('&rec'))&&!location.search.includes('force')){location.replace('./mobile.html'+location.search+location.hash);}})();</script>
 
 <title>AC Simulator (Commander)</title>
-<link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#0f0f0f">
-<link rel="apple-touch-icon" href="./icons/icon-192.png">
 <style>
 /* ===== RESET & BASE ===== */
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -1393,40 +1372,6 @@ body.resizing-sidebar{cursor:ns-resize;user-select:none}
   .unit-column.h-cards .unit-cards-row{flex-direction:column;gap:0}
 }
 
-/* ===== デッキ画像照合 (DeckScan) ===== */
-.ds-overlay{display:none;position:fixed;inset:0;z-index:95;background:#111;flex-direction:column}
-.ds-overlay.open{display:flex}
-.ds-topbar{
-  display:flex;align-items:center;gap:0.6rem;flex-shrink:0;
-  padding:0.6rem 1rem;border-bottom:1px solid #333;background:#171717;
-}
-.ds-title{color:#68efbd;font-weight:bold;font-size:1.3rem}
-.ds-hint{color:#888;font-size:0.78rem}
-.ds-close{margin-left:auto;background:none;border:none;color:#888;font-size:1.7rem;cursor:pointer;line-height:1;padding:0 0.4rem}
-.ds-close:hover{color:#fff}
-.ds-body{flex:1 1 0;min-height:0;overflow-y:auto;padding:1.2rem;display:flex;flex-direction:column;align-items:center;gap:1rem}
-.ds-drop{
-  width:100%;max-width:640px;border:2px dashed #444;border-radius:12px;
-  padding:2.4rem 1.2rem;text-align:center;color:#888;cursor:pointer;background:#161616;
-}
-.ds-drop:hover,.ds-drop.over{border-color:#68efbd;background:#18241f;color:#ccc}
-.ds-drop .ds-drop-icon{font-size:2.4rem;line-height:1;margin-bottom:0.6rem}
-.ds-drop .ds-drop-main{color:#68efbd;font-weight:bold;font-size:1.05rem;margin-bottom:0.3rem}
-.ds-drop .ds-drop-sub{font-size:0.78rem;line-height:1.6}
-.ds-status{color:#68efbd;font-size:0.9rem;min-height:1.2em}
-.ds-status.err{color:#ff8a80}
-.ds-preview{max-width:100%;max-height:38vh;border-radius:8px;border:1px solid #333}
-.ds-result{display:grid;grid-template-columns:repeat(5,1fr);gap:0.5rem;width:100%;max-width:760px}
-.ds-cell{border:1px solid #333;border-radius:8px;overflow:hidden;background:#1b1b1b}
-.ds-cell.low{border-color:#ff9800}
-.ds-cell.skip{border-color:#f44336;opacity:0.6}
-.ds-cell.skip img{filter:grayscale(1)}
-.ds-cell-skip{font-size:0.6rem;color:#ff8a80;padding:0 4px 4px}
-.ds-cell img{width:100%;aspect-ratio:600/875;object-fit:cover;display:block}
-.ds-cell-name{font-size:0.68rem;color:#ccc;padding:3px 4px 0;line-height:1.25}
-.ds-cell-num{font-size:0.6rem;color:#777;padding:1px 4px 4px}
-.ds-cell.low .ds-cell-num::after{content:' 要確認';color:#ff9800}
-
 /* ===== 所持カードチェック ===== */
 /* 未所持は一律グレーアウトし、ダブルクリックで所持に切り替える */
 body.owned-mode .thumb-card{filter:grayscale(1);opacity:0.42;user-select:none}
@@ -1711,7 +1656,6 @@ body.picking-split .trade-sec.picking .trade-grid{
       <a class="header-btn primary" href="./decks.html" style="text-decoration:none;display:block;text-align:center;font-size:1.05rem;padding:10px 0;width:100%;box-sizing:border-box">デッキ投稿サイトにアクセス</a>
       <div class="header-menu-row">
         <button class="header-btn" style="flex:1" onclick="location.href='../'">&#10132; AB版に戻る</button>
-        <button class="header-btn" style="flex:1;color:#68efbd;border-color:#68efbd" onclick="location.href='../ac/'">&#10132; AC試作版</button>
       </div>
       <div class="header-menu-row">
         <button class="header-btn" onclick="openBookmarkViewer();closeHeaderMenu()" style="flex:1;color:#ffe082;border-color:#ffe082">&#9733; ブックマーク表示</button>
@@ -1722,9 +1666,6 @@ body.picking-split .trade-sec.picking .trade-grid{
       </div>
       <div class="header-menu-row">
         <button class="header-btn" onclick="openOwnedChecker();closeHeaderMenu()" style="flex:1;color:#68efbd;border-color:#68efbd">&#9989; 所持カードチェック</button>
-      </div>
-      <div class="header-menu-row">
-        <button class="header-btn" onclick="DeckScanUI.open();closeHeaderMenu()" style="flex:1;color:#ffb74d;border-color:#ffb74d">&#128247; デッキ画像照合</button>
       </div>
       <div class="header-menu-row">
         <button class="header-btn" id="halfModeBtn" onclick="SidebarHalf.toggle();closeHeaderMenu()" title="検索パネルを下半分に置き、デッキを見ながら選べるようにする" style="flex:1">検索: 下半分に表示</button>
@@ -1767,13 +1708,7 @@ body.picking-split .trade-sec.picking .trade-grid{
         <button class="header-btn" onclick="clearDataCacheAndReload()" style="flex:1;color:#ff9800;border-color:#ff9800">データ更新</button>
       </div>
       <div class="header-menu-row">
-        <a href="./corrections.html" class="header-btn" style="flex:1;text-align:center;text-decoration:none;border-color:#ff9800;color:#ff9800">&#9881; 作品Lv設定</a>
-      </div>
-      <div class="header-menu-row">
         <a href="./ranking.html" class="header-btn" style="flex:1;text-align:center;text-decoration:none;border-color:#68efbd;color:#68efbd">&#9776; カードランキング</a>
-      </div>
-      <div class="header-menu-row">
-        <a href="./guide.html" class="header-btn" style="flex:1;text-align:center;text-decoration:none;border-color:#888;color:#ccc">&#9776; 使い方ガイド</a>
       </div>
       <div class="header-menu-divider"></div>
       <div class="header-menu-label">フォントサイズ</div>
@@ -2156,26 +2091,6 @@ body.picking-split .trade-sec.picking .trade-grid{
     </div>
   </div>
 </aside>
-
-<!-- ===== デッキ画像照合 ===== -->
-<div class="ds-overlay" id="dsOverlay">
-  <div class="ds-topbar">
-    <span class="ds-title">デッキ画像照合</span>
-    <span class="ds-hint">MS5枚 + PL5枚が5×2で並んだ画像を読み込みます</span>
-    <button class="ds-close" onclick="DeckScanUI.close()" title="閉じる">&times;</button>
-  </div>
-  <div class="ds-body">
-    <div class="ds-drop" id="dsDrop" onclick="document.getElementById('dsFile').click()">
-      <div class="ds-drop-icon">&#128247;</div>
-      <div class="ds-drop-main">画像を選択 / ここにドロップ</div>
-      <div class="ds-drop-sub">貼り付け（Ctrl+V）も使えます<br>カード1枚あたり70px以上あると確実です</div>
-    </div>
-    <input type="file" id="dsFile" accept="image/*" style="display:none" onchange="DeckScanUI.onFile(this.files[0])">
-    <div class="ds-status" id="dsStatus"></div>
-    <img class="ds-preview" id="dsPreview" style="display:none" alt="">
-    <div class="ds-result" id="dsResult"></div>
-  </div>
-</div>
 
 <!-- ===== 交換画像作成 ===== -->
 <div class="trade-overlay" id="tradeOverlay">
@@ -5908,7 +5823,6 @@ const Shortcuts = {
       }
       if (e.key === 'Escape') {
         if (TradeMaker.closePreviewIfOpen()) return;
-        if (DeckScanUI.isOpen()) { DeckScanUI.close(); return; }
         if (!document.getElementById('sidebar').classList.contains('open')
             && document.getElementById('tradeOverlay').classList.contains('open')) {
           TradeMaker.close(); return;
@@ -7196,13 +7110,6 @@ window.addEventListener('hashchange', async () => {
   }
 });
 
-// Register Service Worker
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').then(reg => {
-    console.log('SW registered:', reg.scope);
-    reg.update();
-  }).catch(e => console.warn('SW registration failed:', e));
-}
 
 // Update checker: version.json を定期チェックして更新通知を表示
 (function() {
@@ -7675,192 +7582,6 @@ const TradeMaker = {
     return lines;
   }
 };
-</script>
-<script src="./deck_scan.js"></script>
-<script>
-// ================================================================
-// DeckScanUI - デッキ画像照合
-// 画像を受け取り DeckScan で10枚を認識して、そのままデッキにセットする。
-// 索引(data/card_signatures.json)は初回利用時にだけ読み込む。
-// ================================================================
-const DeckScanUI = {
-  LOW_MARGIN: 25,   // 2位との差がこれ未満なら「要確認」として色を変える
-  _index: null,
-  _loading: null,
-  _busy: false,
-  _objUrl: null,
-
-  open() {
-    document.getElementById('dsOverlay').classList.add('open');
-    this._reset();
-    this._ensureIndex();   // 待っている間に索引を先読みしておく
-  },
-  close() {
-    document.getElementById('dsOverlay').classList.remove('open');
-    this._revoke();
-  },
-  isOpen() {
-    return document.getElementById('dsOverlay').classList.contains('open');
-  },
-  _reset() {
-    this._setStatus('');
-    document.getElementById('dsResult').innerHTML = '';
-    const pv = document.getElementById('dsPreview');
-    pv.style.display = 'none'; pv.removeAttribute('src');
-    this._revoke();
-    const f = document.getElementById('dsFile'); if (f) f.value = '';
-  },
-  _revoke() {
-    if (this._objUrl) { URL.revokeObjectURL(this._objUrl); this._objUrl = null; }
-  },
-  _setStatus(text, isErr) {
-    const el = document.getElementById('dsStatus');
-    el.textContent = text;
-    el.classList.toggle('err', !!isErr);
-  },
-
-  _ensureIndex() {
-    if (this._index) return Promise.resolve(this._index);
-    if (!this._loading) {
-      this._loading = fetch('./data/card_signatures.json')
-        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-        .then(raw => { this._index = DeckScan.prepareIndex(raw); return this._index; })
-        .catch(e => { this._loading = null; throw e; });
-    }
-    return this._loading;
-  },
-
-  // プレビューにも同じ URL を使うので、ここでは破棄しない(_reset で破棄する)
-  _loadImage(file) {
-    this._revoke();
-    return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
-      this._objUrl = url;
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('画像を読み込めませんでした'));
-      img.src = url;
-    });
-  },
-
-  async onFile(file) {
-    if (!file || this._busy) return;
-    if (!/^image\//.test(file.type)) { this._setStatus('画像ファイルを選んでください', true); return; }
-    this._busy = true;
-    document.getElementById('dsResult').innerHTML = '';
-    this._setStatus('読み込み中…');
-    try {
-      const img = await this._loadImage(file);
-      const pv = document.getElementById('dsPreview');
-      pv.src = this._objUrl; pv.style.display = '';
-      this._setStatus('照合データを準備中…');
-      const index = await this._ensureIndex();
-      this._setStatus('解析中…');
-      // 描画を1フレーム進めてから重い処理に入る(進捗表示が出ないまま固まるのを防ぐ)。
-      // 非表示タブなどでは rAF が発火しないので、タイムアウトでも必ず進める。
-      await new Promise(r => {
-        let done = false;
-        const go = () => { if (!done) { done = true; r(); } };
-        requestAnimationFrame(() => setTimeout(go, 0));
-        setTimeout(go, 60);
-      });
-      const t0 = performance.now();
-      // 5x2の並びは 上段=MS / 下段=PL と決まっているので、
-      // その属性を持つカードだけを候補にして照合させる
-      const typeOf = n => (UIRenderer._getIndexEntry(n) || {}).type;
-      const accepts = Array.from({ length: 10 }, (_, i) => {
-        const want = i < 5 ? 'MS' : 'PL';
-        return n => typeOf(n) === want;
-      });
-      const res = DeckScan.scanDeck(img, index, { accepts });
-      console.log('DeckScan:', Math.round(performance.now() - t0) + 'ms');
-      if (!res || !res.cards || res.cards.length !== 10) {
-        this._setStatus('カードの並びを検出できませんでした。5×2の10枚が写っているか確認してください', true);
-        return;
-      }
-      this._renderResult(img, res);
-      this._apply(res);
-    } catch (e) {
-      console.error('DeckScanUI.onFile failed:', e);
-      this._setStatus((e && e.message) || '解析に失敗しました', true);
-    } finally {
-      this._busy = false;
-      const f = document.getElementById('dsFile'); if (f) f.value = '';
-    }
-  },
-
-  _renderResult(img, res) {
-    const grid = document.getElementById('dsResult');
-    grid.innerHTML = '';
-    res.cards.forEach((c, i) => {
-      const card = UIRenderer._getIndexEntry(c.number);
-      const el = document.createElement('div');
-      // 属性で選び直したマスは、1位を退けているので確度が低い
-      el.className = 'ds-cell' + ((c.constrained || c.margin < this.LOW_MARGIN) ? ' low' : '');
-      el.innerHTML =
-        `<img src="${resolveImageUrl(null, c.number, 'front')}" alt="${escapeHtml(c.number)}"` +
-        ` onerror="this.onerror=null;this.src=PLACEHOLDER_SVG">` +
-        `<div class="ds-cell-name">${escapeHtml(card ? card.name : c.number)}</div>` +
-        `<div class="ds-cell-num">${escapeHtml(c.number)}</div>` +
-        (c.constrained ? '<div class="ds-cell-skip">次点を採用</div>' : '');
-      grid.appendChild(el);
-    });
-  },
-
-  // 認識結果をデッキへ。スロット0-4がMS、5-9がPL。
-  // 照合の時点で属性を絞ってあるので、ここに来る番号は必ずその位置に置ける。
-  _apply(res) {
-    const good = res.cards.filter(c => c.number);
-    if (!good.length) {
-      this._setStatus('カードを認識できませんでした。もう一度撮り直してください', true);
-      return;
-    }
-    if (AppState.deck.some(Boolean) && !confirm('現在のデッキを、認識した内容で置き換えます。よろしいですか？')) {
-      this._setStatus('セットを中止しました');
-      return;
-    }
-    for (let i = 0; i < 10; i++) {
-      if (AppState.deck[i]) DeckManager.clearCard(i);
-    }
-    res.cards.forEach((c, i) => { if (c.number) DeckManager.setCard(i, c.number); });
-    const alt = res.cards.filter(c => c.number && c.constrained).length;
-    const low = res.cards.filter(c => c.number && !c.constrained && c.margin < this.LOW_MARGIN).length;
-    const parts = [`${good.length}枚をデッキにセットしました`];
-    if (alt) parts.push(`${alt}枚は属性から次点を採用しました`);
-    if (low) parts.push(`${low}枚は自信が低めです`);
-    this._setStatus(parts.join(' ／ '), false);
-    const warn = alt + low;
-    Toast.show(warn ? `${good.length}枚をセットしました（${warn}枚は要確認）`
-                    : `${good.length}枚をデッキにセットしました`,
-               warn ? 'info' : 'success', warn ? 4000 : 2500);
-    setTimeout(() => this.close(), warn ? 3000 : 900);
-  }
-};
-
-// デスクトップはドラッグ&ドロップと貼り付けも受け付ける
-(function () {
-  const drop = () => document.getElementById('dsDrop');
-  document.addEventListener('DOMContentLoaded', () => {
-    const el = drop();
-    if (!el) return;
-    ['dragenter', 'dragover'].forEach(ev => el.addEventListener(ev, e => {
-      e.preventDefault(); el.classList.add('over');
-    }));
-    ['dragleave', 'drop'].forEach(ev => el.addEventListener(ev, e => {
-      e.preventDefault(); el.classList.remove('over');
-    }));
-    el.addEventListener('drop', e => {
-      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (f) DeckScanUI.onFile(f);
-    });
-  });
-  document.addEventListener('paste', e => {
-    if (!DeckScanUI.isOpen()) return;
-    for (const it of (e.clipboardData && e.clipboardData.items) || []) {
-      if (it.type && it.type.startsWith('image/')) { DeckScanUI.onFile(it.getAsFile()); break; }
-    }
-  });
-})();
 </script>
 <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
 <script>
