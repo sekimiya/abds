@@ -2398,13 +2398,44 @@ const UndoManager = {
 // ================================================================
 // CardService - API通信
 // ================================================================
+// version.json は起動時に1回だけ取りに行き、データの読み込みと画像の停止スイッチで共有する
+let _versionPromise = null;
+function getServerVersionData() {
+  if (!_versionPromise) _versionPromise = fetch('./data/version.json', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  return _versionPromise;
+}
 const CardService = {
+  // カード一覧・リンク・作戦カードの保存(IndexedDB)。version.json の版が同じなら保存分を使い、ネットワークから取り直さない。
+  // 別画面から戻ったときにデッキがすぐ出るようにするため。版が変わったら取り直す。オフラインなら古い保存分を使う
+  async _cachedJson(url, key) {
+    const vData = await getServerVersionData();
+    const ver = (vData && vData.version) || null;
+    let db = null;
+    try { db = await this._openDetailsIDB(); } catch (_) {}
+    const get = (k) => (db ? new Promise(res => {
+      try { const r = db.transaction('details', 'readonly').objectStore('details').get(k); r.onsuccess = () => res(r.result == null ? null : r.result); r.onerror = () => res(null); } catch (_) { res(null); }
+    }) : Promise.resolve(null));
+    if (db && ver) {
+      const [v, data] = await Promise.all([get(key + '_v'), get(key)]);
+      if (v === ver && data) return data;
+    }
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      const data = await res.json();
+      // put はこの時点の内容を写すので、このあと呼び出し側で書き換えても保存分は元のまま
+      if (db && ver) { try { const tx = db.transaction('details', 'readwrite'); tx.objectStore('details').put(data, key); tx.objectStore('details').put(ver, key + '_v'); } catch (_) {} }
+      return data;
+    } catch (e) {
+      const data = await get(key);
+      if (data) return data;
+      throw e;
+    }
+  },
   _allDetails: null,   // full card_details.json kept in memory
   _detailsIDB: null,   // IDB database handle for card details
 
   async fetchIndex() {
-    const res = await fetch('./data/card_index.json', { cache: 'no-store' });
-    const cards = await res.json();
+    const cards = await this._cachedJson('./data/card_index.json', 'index');
     // PR-xxx カードの rarity 補完
     cards.forEach(c => { if (!c.rarity && c.number && c.number.startsWith('PR-')) c.rarity = 'PR'; });
     // パラレルカード(_p1,_p2等)のパラメータをベースカードから動的補完
@@ -2453,9 +2484,8 @@ const CardService = {
     // サーバーのバージョンを取得
     let serverVersion = null;
     try {
-      const vRes = await fetch('./data/version.json', { cache: 'no-store' });
-      const vData = await vRes.json();
-      serverVersion = vData.version || null;
+      const vData = await getServerVersionData();
+      serverVersion = (vData && vData.version) || null;
     } catch (_) {}
     // Try IDB first
     try {
@@ -2532,8 +2562,7 @@ const CardService = {
 
   async fetchTacticsCards() {
     try {
-      const res = await fetch('./data/tactics_cards.json', { cache: 'no-store' });
-      const data = await res.json();
+      const data = await this._cachedJson('./data/tactics_cards.json', 'tactics');
       AppState.tacticsCards = data;
     } catch (e) {
       console.error('作戦カードデータの取得に失敗:', e);
@@ -3417,9 +3446,8 @@ const ImageCache = {
     try {
       // リモートキルスイッチ: version.json の imageDisabled フラグを確認
       try {
-        const vRes = await fetch('./data/version.json', { cache: 'no-store' });
-        if (vRes.ok) {
-          const vData = await vRes.json();
+        const vData = await getServerVersionData();
+        if (vData) {
           if (vData.imageDisabled) {
             this._disabled = true;
             this._disabledMode = vData.imageDisabled === 'test' ? 'test' : 'prod';
@@ -6997,7 +7025,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const [indexResult] = await Promise.all([
       CardService.fetchIndex(),
       Promise.race([
+        // 画像の一覧作り(保存枚数が多いと遅い)は待たない。停止スイッチ(version.json)だけ待つ
         imageCacheReady,
+        getServerVersionData(),
         new Promise(resolve => setTimeout(() => {
           console.warn('ImageCache: init timeout (5s), continuing without cache');
           resolve();
@@ -7017,8 +7047,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Link index
   try {
-    const linkRes = await fetch('./data/link_index.json', { cache: 'no-store' });
-    const linkData = await linkRes.json();
+    const linkData = await CardService._cachedJson('./data/link_index.json', 'links');
     AppState.linkIndex = linkData;
     const names = Object.keys(linkData).sort();
     const sel1 = document.getElementById('linkSelect1');
