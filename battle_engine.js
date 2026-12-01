@@ -1497,6 +1497,6 @@
     P, TACTICS, buildDeck, buildUnits, createBattle, step, parseEffects, parseTrigger,
     canDeploy, deploy, deployCost, deployZone, abilityCost, defenseSwitchCost, canUseSP, useSP, spMode, canUseAbility, useAbility, canSwitchDefense, switchDefense,
     canRush, startRush, canUseTactic, useTactic,
-    structPercent, laneTarget, isDefended, isPositive, AI_LEVELS, structPos, chooseTarget,
+    structPercent, laneTarget, isDefended, isPositive, AI_LEVELS, structPos, chooseTarget, spTargets,
   };
 });

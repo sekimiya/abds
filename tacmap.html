@@ -85,6 +85,22 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
 #structMenu { position: fixed; z-index: 35; display: none; flex-direction: column; gap: 5px; min-width: 150px; padding: 8px;
   background: rgba(16,23,32,.96); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.6); }
 #structMenu .ttl { font-size: 12px; font-weight: 700; color: var(--muted); }
+#unitMenu { position: fixed; z-index: 35; display: none; flex-direction: column; gap: 5px; min-width: 170px; max-width: 80vw; padding: 8px;
+  background: rgba(14,20,28,.97); border: 1px solid #2b3a4a; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.6); }
+#unitMenu .ttl { font-size: 12px; font-weight: 700; color: var(--muted); }
+#unitMenu button { font-size: 13px; padding: 8px 10px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#unitMenu button.danger { border-color: var(--cpu); color: #ff8a9b; }
+#fxPanel { position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 5; display: none; max-height: 30%; overflow-y: auto;
+  padding: 5px 7px; font-size: 10.5px; line-height: 1.45; background: rgba(8,12,18,.9); border: 1px solid #2b3a4a; border-radius: 8px; }
+#fxPanel .x { float: right; padding: 2px 8px; font-size: 11px; }
+#fxPanel .fh { font-size: 12px; }
+#fxPanel .fh button { padding: 1px 7px; font-size: 10px; margin-left: 4px; }
+#fxPanel .dmgv { color: #ffd54a; }
+#fxPanel .fx { margin-top: 3px; padding-top: 3px; border-top: 1px solid #22303e; }
+#fxPanel .fx > button { float: right; padding: 0 7px; font-size: 10px; margin-left: 4px; }
+#fxPanel .fu { color: #dfe7ef; }
+#fxPanel .tag { display: inline-block; padding: 0 5px; border: 1px solid #c9a6ff; color: #c9a6ff; border-radius: 4px; font-size: 10px; }
+#fxPanel .win { color: #cfe8ff; }
 #structMenu button { font-size: 13px; padding: 8px 10px; text-align: left; }
 #structMenu button.danger { border-color: var(--cpu); color: #ff8a9b; }
 #ghost.remove::after { content: '外す'; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); font-size: 11px; font-weight: 700;
@@ -103,6 +119,10 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
 #info .stats.total { margin: 0 0 3px; }
 #info .ranges { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; font-size: 10px; line-height: 1.2; }
 #info .ranges .rl { color: var(--muted); margin-right: 1px; }
+#info .lanesw { display: inline-flex; gap: 0; vertical-align: middle; }
+#info .lanesw button { padding: 1px 10px; font-size: 11px; border-radius: 0; }
+#info .lanesw button:first-child { border-radius: 5px 0 0 5px; } #info .lanesw button:last-child { border-radius: 0 5px 5px 0; }
+#info .lanesw button.on { background: var(--mine); color: #000; font-weight: 700; }
 #info .ranges span:not(.rl) { border: 1px solid; border-radius: 3px; padding: 0 3px; font-weight: 700; }
 #info .ranges b { margin-left: 2px; color: #fff; }
 #info .dmg { margin-top: 4px; font-size: 10px; line-height: 1.35; }
@@ -203,7 +223,7 @@ body.desk canvas#field { cursor: default; }
   </div>
   <div class="tray-label"><span class="cpu">相手 <b id="pct1"></b></span><span class="tacs" id="tacs1"></span></div>
   <div class="tray cpu" id="tray1"></div>
-  <div id="mid"><div id="fieldWrap"><canvas id="field"></canvas></div></div>
+  <div id="mid"><div id="fieldWrap"><canvas id="field"></canvas><div id="fxPanel"></div></div></div>
   <div class="tray-label"><span class="mine">自分 <b id="pct0"></b></span><span class="tacs" id="tacs0"></span></div>
   <div class="tray mine" id="tray0"></div>
 </div>
@@ -214,6 +234,7 @@ body.desk canvas#field { cursor: default; }
   <button id="smFull">満タンに戻す</button>
   <button id="smCancel">やめる</button></div>
 <div id="info"></div>
+<div id="unitMenu"></div>
 
 <div id="deckSheet"><div class="inner">
   <div class="row" style="justify-content:space-between"><b>デッキと地形</b><button class="primary" id="deckClose">閉じる</button></div>
@@ -263,7 +284,7 @@ body.desk canvas#field { cursor: default; }
 
   <h3><span class="n">3</span>詳細を見る</h3>
   <ul>
-    <li>ユニットや手札のカードを<b>タップ</b>すると詳細が出ます。一番上に合計ステータスと各種射程、その下にカード、戦術技、MSアビリティ、PLスキル、ロック、敵との距離です。</li>
+    <li>手札のカードを<b>動かさずに少し長押し</b>すると詳細が出ます。戦場のユニットは長押しでメニューが出るので「詳細を見る」を選びます(PCはクリックで詳細)。動かすときは詳細は出ません。一番上に合計ステータスと各種射程、その下にカード、戦術技、MSアビリティ、PLスキル、ロック、敵との距離です。</li>
     <li>カード右下の小さいPLカードをタップするとパイロット詳細に切り替わります。</li>
     <li>戦場の何もない所をタップすると閉じます。</li>
   </ul>
@@ -273,6 +294,9 @@ body.desk canvas#field { cursor: default; }
     <li>拠点と戦艦、戦艦の横のコスト(右)と残り時間 TIME(左)は、<b>左右にドラッグ</b>で増減します。<b>ダブルタップ</b>で元の値に戻ります。</li>
     <li>拠点と戦艦を<b>少し長押し</b>すると「破壊する」「満タンに戻す」を選べます。拠点が壊れると、ロックの向きも変わります。</li>
     <li>ロックの矢印の途中の数字は、狙っている相手への1発のダメージ(推定)です。黄色は相性有利、灰色は不利。詳細の上部にも武器ごと・戦術技の対ユニット/対拠点ダメージ、ロックの欄に撃破まで何発かが出ます。</li>
+    <li>戦場のユニットを<b>長押し</b>(PCは右クリック)するとメニューが出ます。「詳細を見る」のほか、通常攻撃・戦術技(EB/SQUAD SP/UNITED SP)・MSアビリティ・PLスキルを<b>発動</b>できます。射程と当たる相手、1発のダメージ(推定)が戦場に出ます。拠点の耐久は減らないので、必要なら自分でドラッグして減らしてください。</li>
+    <li>攻撃力アップなどの効果はユニットに紫の点線(弱体は灰色)が付き、ロックのダメージにも掛かります。下の欄に、効果時間中に通常攻撃で与えるダメージの合計(効果なしとの差)が出ます。「消す」で効果を外します。</li>
+    <li>ユニットの右上の<b>左/右</b>は所属コートです。ロックは同じコートの敵ユニットにだけ向きます。置いた位置で決まり、詳細の「所属コート」で切り替えられます(切り替えると黄色)。</li>
   </ul>
 
   <h3><span class="n">5</span>デッキと作戦カード</h3>
@@ -294,8 +318,8 @@ body.desk canvas#field { cursor: default; }
 
 <div id="rotateHint">戦場が縦長なので、スマホは縦向きで使ってください。</div>
 
-<script src="./battle_engine.js?v=20261201a"></script>
-<script src="./battle_common.js?v=20261201a"></script>
+<script src="./battle_engine.js?v=20261201b"></script>
+<script src="./battle_common.js?v=20261201b"></script>
 <script>
 'use strict';
 const P = E.P, L = P.FIELD_LEN;
@@ -307,6 +331,7 @@ const TERRAIN_JA = { ground: '地上', space: '宇宙', desert: '砂漠', water:
 const STORE = 'abds_tacmap';
 
 const M = {
+  fx: [], preview: null, // スキル発動の効果と表示(下の「スキルの発動」)
   decks: [null, null],   // { cards, src }
   units: [[], []],       // buildDeck の units
   tokens: [],            // { side, slot, x, y }(後ろほど上に描く)
@@ -432,6 +457,9 @@ function rebuild(side) {
   M.units[side] = d ? E.buildDeck(d.cards, getOcr, M.terrain).units : [];
   M.tokens = M.tokens.filter((t) => t.side !== side || unitOf(side, t.slot));
   if (M.sel && M.sel.side === side && !unitOf(side, M.sel.slot)) M.sel = null;
+  // デッキを変えたら、その側が関わるスキルの効果と表示は消す
+  if (M.fx) M.fx = M.fx.filter((f) => f.owner.side !== side && !f.buffs.some((b) => b.side === side));
+  if (M.preview && M.preview.owner.side === side) M.preview = null;
 }
 
 // ================= 画面サイズ =================
@@ -513,8 +541,12 @@ function draw() {
   for (const t of placed) drawRanges(t); // 武器の射程は常に出す
   const selT = M.sel && placed.find((t) => t.side === M.sel.side && t.slot === M.sel.slot);
   if (selT) drawSelRanges(selT);
+  M.dmgLabels = [];
   if (M.showLock) for (const lk of M.locks) drawLock(lk);
+  drawPreview();
+  for (const t of placed) drawFxMarks(t);
   for (const t of placed) drawToken(t);
+  placeDamageLabels(placed);
 }
 
 function drawStruct(s) {
@@ -623,12 +655,15 @@ const weaponRaw = (u, w) => u.stats[w.kind] * P.DAMAGE_PER_ATK;
 // 交戦で主に使う武器(攻撃力の高い方)。バトルシミュの engageReach と同じ選び方
 const mainAttack = (u) => u.weapons.reduce((a, w) => (u.stats[w.kind] > u.stats[a.kind] ? w : a), u.weapons[0]);
 const rd = (v) => Math.max(1, Math.round(v));
+const abilityRaw = (u, ms = 1, rs = 1) => Math.max(u.stats.melee * ms, u.stats.ranged * rs) * P.DAMAGE_PER_ATK * 1.5;
 
 // ロック: バトルシミュのCPUと同じ標的選び(E.chooseTarget)で、置いてある位置から誰が誰を狙うかを決める。
 //   殲滅 = ロックオン距離内の敵ユニット(同じレーン優先)、いなければレーンの拠点(壊れていれば戦艦)
 //   制圧 = レーンの拠点(壊れていれば戦艦)
 //   防衛 = 守る拠点に近づいた敵ユニット(いなければ待機)
 // レーンは置いた位置の左右で決める。ユニットを動かしたり拠点の耐久を0にすると付け替わる
+// 所属コート(0=左, 1=右)。置いた位置の左右で決まり、詳細の「所属コート」で切り替えられる
+const laneOf = (t) => (t.lane === 0 || t.lane === 1 ? t.lane : t.x < 0.5 ? 0 : 1);
 function computeLocks(placed) {
   const structs = STRUCTS.map((s) => {
     const p = structPos(s);
@@ -637,23 +672,27 @@ function computeLocks(placed) {
   const sides = [0, 1].map((side) => ({
     summons: [],
     units: placed.filter((t) => t.side === side && unitOf(side, t.slot)).map((t) => {
-      const lane = t.x < 0.5 ? 0 : 1;
+      const lane = laneOf(t);
       return { side, x: t.x, y: t.y, def: unitOf(side, t.slot), buffs: [], state: 'field', lane, defendLane: lane, tok: t };
     }),
   }));
   const st = { structs, sides };
   const out = [];
   for (const side of [0, 1]) for (const u of sides[side].units) {
-    const tg = E.chooseTarget(st, u);
+    // ロックは同じコートの敵ユニットにだけ向ける(左のコートから右のコートのユニットは狙わない。逆も同じ)
+    const laneSt = { structs, sides: sides.map((sd, i) => (i === side ? sd : { ...sd, units: sd.units.filter((e) => e.lane === u.lane) })) };
+    const tg = E.chooseTarget(laneSt, u);
     if (!tg) { out.push({ from: u.tok, def: u.def, target: null }); continue; }
     const d = Math.hypot(tg.x - u.x, tg.y - u.y) - (tg.radius || 0);
     // ロック先への1発と、撃破まで何発か(相手の今の耐久/HPで)
     const w = mainAttack(u.def);
     const defended = tg.isStruct && E.isDefended(st, tg);
-    const per = rd(weaponRaw(u.def, w) * (tg.isStruct ? structMult(u.def.ptype, defended) : typeMult(u.def.ptype, tg.def.ptype)));
+    // 発動中の強化/弱体(スキル発動で付けたもの)も掛ける
+    const base = weaponRaw(u.def, w) * fxMult(side, u.tok.slot, w.kind);
+    const per = rd(base * (tg.isStruct ? structMult(u.def.ptype, defended) * fxMult(side, u.tok.slot, 'struct') : typeMult(u.def.ptype, tg.def.ptype) * fxMult(tg.side, tg.tok.slot, 'guard')));
     const hp = tg.isStruct ? tg.hp : tg.def.stats.hp;
     out.push({ from: u.tok, def: u.def, target: tg.isStruct ? tg : tg.tok, struct: !!tg.isStruct, label: tg.isStruct ? (tg.side === 0 ? '自分の' : '相手の') + tg.label : tg.def.msName, inRange: d <= maxReach(u.def), dist: d,
-      per, hp, hits: hp > 0 ? Math.ceil(hp / per) : 0, weapon: w, defended, adv: tg.isStruct ? 1 : typeMult(u.def.ptype, tg.def.ptype) });
+      per, perNoFx: rd(weaponRaw(u.def, w) * (tg.isStruct ? structMult(u.def.ptype, defended) : typeMult(u.def.ptype, tg.def.ptype))), hp, hits: hp > 0 ? Math.ceil(hp / per) : 0, weapon: w, defended, adv: tg.isStruct ? 1 : typeMult(u.def.ptype, tg.def.ptype) });
   }
   return out;
 }
@@ -692,14 +731,337 @@ function drawLock(lk) {
   ctx.lineTo(ex - ux * ah - uy * ah * 0.55, ey - uy * ah + ux * ah * 0.55);
   ctx.lineTo(ex - ux * ah + uy * ah * 0.55, ey - uy * ah - ux * ah * 0.55);
   ctx.closePath(); ctx.fill();
-  // 矢印の途中に1発のダメージ
+  // 1発のダメージは、ユニットを描いたあとに重ならない位置を探して出す(placeDamageLabels)
   if (lk.per && (!M.sel || rel)) {
-    const mx = (sx + ex) / 2, my = (sy + ey) / 2;
-    ctx.globalAlpha = 1;
-    ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.85)';
-    const txt = '-' + lk.per;
-    ctx.strokeText(txt, mx, my); ctx.fillStyle = lk.adv > 1 ? '#ffd54a' : lk.adv < 1 ? '#9fb0c4' : '#ffffff'; ctx.fillText(txt, mx, my);
+    M.dmgLabels.push({ sx, sy, ex, ey, ux, uy, txt: '-' + lk.per, col: lk.adv > 1 ? '#ffd54a' : lk.adv < 1 ? '#9fb0c4' : '#ffffff', side: f.side });
+  }
+  ctx.restore();
+}
+
+// ================= スキルの発動(ダメージの表示のみ) =================
+// ユニットを長押し(PCは右クリック)するとメニューが出て、通常攻撃/戦術技(EB・SQ・UT)/MSアビリティ/PLスキルを選べる。
+// 発動すると、射程と当たる相手、1発のダメージを戦場に出す(拠点の耐久は減らさない)。
+// 強化/弱体の効果は M.fx に残り、ロックのダメージに掛かる。効果時間中に通常攻撃で与えるダメージの合計も出す
+M.fx = M.fx || []; // [{ id, owner:{side,slot}, name, dur, buffs:[{side,slot,stat,mult}] }]
+M.preview = M.preview || null; // { owner:{side,slot}, mode, name, reach, hits:[{x,y,r,per,struct,label}] }
+const fxMult = (side, slot, stat) => {
+  let m = 1;
+  for (const f of M.fx) for (const b of f.buffs) if (b.side === side && b.slot === slot && b.stat === stat) m *= b.mult;
+  return m;
+};
+const STAT_SHORT = { ranged: '遠攻', melee: '近攻', sp: 'SP威力', struct: '対拠点', guard: '被ダメ', mobility: '機動' };
+
+// computeLocks と同じ形の戦場(エンジンの関数に渡す)
+function fieldState() {
+  const placed = M.tokens.filter((t) => unitOf(t.side, t.slot));
+  const structs = STRUCTS.map((s) => {
+    const p = structPos(s);
+    return { isStruct: true, key: s.key, label: s.label, side: s.side, kind: s.kind, lane: s.lane, x: p.x, y: p.y, hp: structHp(s), maxHp: s.maxHp, radius: P.STRUCT_RADIUS[s.kind] };
+  });
+  const sides = [0, 1].map((side) => ({
+    summons: [],
+    units: placed.filter((t) => t.side === side).map((t) => ({ side, x: t.x, y: t.y, def: unitOf(side, t.slot), buffs: [], state: 'field', lane: laneOf(t), defendLane: laneOf(t), tok: t })),
+  }));
+  return { structs, sides };
+}
+
+// メニューに出す項目
+function skillItems(u) {
+  const out = [{ id: 'normal', label: '通常攻撃', col: '#ffffff' }];
+  const sp = u.sp;
+  if (sp) {
+    out.push({ id: 'SP', label: `戦術技「${sp.name}」`, col: MODE_COL.SP });
+    if (sp.eb) out.push({ id: 'EB', label: `EB「${sp.eb.name}」`, col: MODE_COL.EB });
+    if (sp.squad) out.push({ id: 'SQ', label: `SQUAD SP「${sp.squad.name}」`, col: MODE_COL.SQ });
+    if (sp.united) out.push({ id: 'UT', label: `UNITED SP「${sp.united.name}」`, col: MODE_COL.UT });
+  }
+  if (u.ability) out.push({ id: 'AB', label: `MSアビリティ「${u.ability.name}」`, col: MODE_COL.AB });
+  if (u.skill && u.skill.actions.some((a) => a.type === 'buff')) out.push({ id: 'PL', label: `PLスキル「${u.skill.name}」`, col: '#7fd4ff' });
+  return out;
+}
+
+function openUnitMenu(t, x, y) {
+  const u = unitOf(t.side, t.slot);
+  if (!u) return;
+  const m = document.getElementById('unitMenu');
+  const mine = M.fx.filter((f) => f.owner.side === t.side && f.owner.slot === t.slot);
+  m.innerHTML = `<div class="ttl">${esc(u.msName)}</div>`
+    + `<button data-act="info">詳細を見る</button>`
+    + skillItems(u).map((it) => `<button data-act="${it.id}" style="border-left:3px solid ${it.col}">${esc(it.label)}</button>`).join('')
+    + (mine.length ? `<button data-act="clearfx" class="danger">このユニットの効果を消す(${mine.length})</button>` : '')
+    + `<button data-act="cancel">やめる</button>`;
+  m.querySelectorAll('button').forEach((b) => { b.onclick = () => {
+    const a = b.dataset.act;
+    closeUnitMenu();
+    if (a === 'info') { M.sel = { side: t.side, slot: t.slot }; M.selTac = null; refreshTrays(); draw(); showInfo(); return; }
+    if (a === 'clearfx') { M.fx = M.fx.filter((f) => !mine.includes(f)); M.preview = null; renderFxPanel(); draw(); showInfo(); return; }
+    if (a !== 'cancel') activateSkill(t, a);
+  }; });
+  m.style.display = 'flex';
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, x - w / 2)) + 'px';
+  m.style.top = Math.max(6, Math.min(window.innerHeight - h - 6, y - h - 24)) + 'px';
+}
+function closeUnitMenu() { document.getElementById('unitMenu').style.display = 'none'; }
+document.addEventListener('pointerdown', (ev) => {
+  const m = document.getElementById('unitMenu');
+  if (m.style.display === 'flex' && !m.contains(ev.target)) closeUnitMenu();
+}, true);
+
+// 効果の対象(エンジンの scopeOf の範囲を戦術マップの駒に当てはめる)
+function scopeUnits(scope, me, hits, st) {
+  const own = st.sides[me.side].units, foe = st.sides[1 - me.side].units;
+  const near = P.SP_AREA_RADIUS * 1.5;
+  if (scope === 'self') return [me];
+  if (scope === 'allies') return own;
+  if (scope.startsWith('allies:')) return own.filter((x) => x.def.ptype === scope.slice(7));
+  if (scope.startsWith('alliesCost:')) return own.filter((x) => x.def.cost >= +scope.slice(11));
+  if (scope === 'nearAllies') return own.filter((x) => Math.hypot(x.x - me.x, x.y - me.y) <= near);
+  if (scope === 'enemies') return foe;
+  if (scope === 'hit' || scope === 'target') return hits.filter((h) => !h.isStruct);
+  return [];
+}
+
+function activateSkill(t, id) {
+  const u = unitOf(t.side, t.slot);
+  const st = fieldState();
+  const me = st.sides[t.side].units.find((x) => x.tok === t);
+  if (!u || !me) return;
+  // 同じコートの敵ユニットと、生きている相手の拠点/戦艦
+  const laneSt = { structs: st.structs, sides: st.sides.map((sd, i) => (i === t.side ? sd : { ...sd, units: sd.units.filter((e) => e.lane === me.lane) })) };
+  const foes = laneSt.sides[1 - t.side].units;
+  const structs = st.structs.filter((s) => s.side !== t.side && s.hp > 0);
+  const dist = (a) => Math.hypot(a.x - me.x, a.y - me.y) - (a.radius || 0);
+  const vsUnit = (raw, e) => raw * typeMult(u.ptype, e.def.ptype) * fxMult(e.side, e.tok.slot, 'guard');
+  const vsStruct = (raw, s) => raw * structMult(u.ptype, E.isDefended(st, s)) * fxMult(t.side, t.slot, 'struct');
+  const hitOf = (x, per) => ({ x: x.x, y: x.y, r: x.isStruct ? X(x.radius) * 1.1 : tokenR(), per: rd(per), struct: !!x.isStruct,
+    label: x.isStruct ? (x.side === 0 ? '自分の' : '相手の') + x.label : x.def.msName });
+  let mode = id, name = '', reach = 0, hits = [], actions = [], dur = P.DEFAULT_EFFECT_TIME;
+  if (id === 'normal') {
+    // 射程内の相手に、届く武器のうち一番ダメージが大きいもので
+    name = '通常攻撃';
+    reach = maxReach(u);
+    const best = (d) => u.weapons.filter((w) => d <= w.reach).reduce((a, w) => {
+      const v = weaponRaw(u, w) * fxMult(t.side, t.slot, w.kind);
+      return !a || v > a.v ? { w, v } : a;
+    }, null);
+    for (const e of foes) { const b = best(dist(e)); if (b) hits.push(hitOf(e, vsUnit(b.v, e))); }
+    for (const s of structs) { const b = best(dist(s)); if (b) hits.push(hitOf(s, vsStruct(b.v, s))); }
+  } else if (['SP', 'EB', 'SQ', 'UT'].includes(id)) {
+    const src = id === 'SP' ? u.sp : id === 'EB' ? u.sp.eb : id === 'SQ' ? u.sp.squad : u.sp.united;
+    const m = { mode: id, name: src.name, power: src.power, shape: src.shape || u.sp.shape, reach: src.reach, actions: src.actions || [] };
+    name = m.name; reach = m.reach; actions = m.actions;
+    const raw = m.power * P.SP_DAMAGE_PER_POWER * fxMult(t.side, t.slot, 'sp');
+    const targets = E.spTargets(laneSt, me, m);
+    hits = targets.map((x) => hitOf(x, x.isStruct ? vsStruct(raw, x) : vsUnit(raw, x)));
+    hits.raw = targets;
+  } else if (id === 'AB') {
+    const ab = u.ability;
+    name = ab.name; dur = ab.duration;
+    reach = Math.max(ab.reach, P.SP_AREA_RADIUS * 1.5);
+    let tg = foes.filter((e) => Math.hypot(e.x - me.x, e.y - me.y) <= reach).sort((a, b) => dist(a) - dist(b));
+    if (!ab.area) tg = tg.slice(0, 1);
+    if (ab.damage) hits = tg.map((e) => hitOf(e, vsUnit(abilityRaw(u, fxMult(t.side, t.slot, 'melee'), fxMult(t.side, t.slot, 'ranged')), e)));
+    hits.raw = tg;
+    // 効果文から読めた効果、読めなければ種類ごとの既定(バトルシミュの applyAbility と同じ)
+    actions = ab.actions.length ? ab.actions : ({
+      atkup: [{ type: 'buff', scope: ab.area ? 'nearAllies' : 'self', stat: 'ranged', mult: 1.2 }, { type: 'buff', scope: ab.area ? 'nearAllies' : 'self', stat: 'melee', mult: 1.2 }],
+      guard: [{ type: 'buff', scope: ab.area ? 'nearAllies' : 'self', stat: 'guard', mult: 0.7 }],
+      speedup: [{ type: 'buff', scope: ab.area ? 'nearAllies' : 'self', stat: 'mobility', mult: 1.3 }],
+      weaken: [{ type: 'buff', scope: 'hit', stat: 'ranged', mult: 0.8 }, { type: 'buff', scope: 'hit', stat: 'melee', mult: 0.8 }],
+      slow: [{ type: 'buff', scope: 'hit', stat: 'mobility', mult: 0.7 }],
+    }[ab.kind] || []);
+  } else if (id === 'PL') {
+    name = u.skill.name; actions = u.skill.actions;
+  }
+  // 強化/弱体を M.fx に入れる(同じユニットの同じスキルは掛け直し)
+  const buffs = [];
+  let fxDur = null;
+  for (const a of actions) {
+    if (a.type !== 'buff' || a.scope === 'structs' || a.scope === 'next') continue;
+    const d = a.dur || dur;
+    fxDur = Math.max(fxDur || 0, d);
+    for (const x of scopeUnits(a.scope, me, hits.raw || [], laneSt)) buffs.push({ side: x.side, slot: x.tok.slot, stat: a.stat, mult: a.mult, dur: d });
+  }
+  const fxId = `${t.side}:${t.slot}:${id}`;
+  M.fx = M.fx.filter((f) => f.id !== fxId);
+  if (buffs.length) M.fx.push({ id: fxId, owner: { side: t.side, slot: t.slot }, name, mode: id, dur: fxDur, buffs });
+  // 届かなかったときは、一番近い相手までの距離を出す
+  let nearest = null;
+  if (!hits.length && reach) for (const x of foes.concat(structs)) { const d = dist(x); if (!nearest || d < nearest.d) nearest = { d, label: x.isStruct ? (x.side === 0 ? '自分の' : '相手の') + x.label : x.def.msName }; }
+  M.preview = { owner: { side: t.side, slot: t.slot }, mode: id, name, reach, hits, nearest, fxId: buffs.length ? fxId : null, ability: id === 'AB' && !u.ability.damage && !buffs.length ? u.ability.description : '' };
+  M.sel = null; hideInfo();
+  draw(); renderFxPanel();
+}
+
+// 効果時間中に通常攻撃で与えるダメージ(今のロック先へ。攻撃間隔 ATTACK_INTERVAL ごとに1発)
+function windowDamage(side, slot, dur) {
+  const lk = M.locks.find((l) => l.from.side === side && l.from.slot === slot && l.target);
+  if (!lk) return null;
+  const n = Math.max(1, Math.floor(dur / P.ATTACK_INTERVAL));
+  return { lk, n, total: lk.per * n, base: lk.perNoFx * n };
+}
+
+// 戦場の下に出す結果の欄
+function renderFxPanel() {
+  const el = document.getElementById('fxPanel');
+  const pv = M.preview;
+  if (!pv && !M.fx.length) { el.style.display = 'none'; return; }
+  const lines = [];
+  if (pv) {
+    const u = unitOf(pv.owner.side, pv.owner.slot);
+    const col = pv.mode === 'normal' ? '#fff' : pv.mode === 'PL' ? '#7fd4ff' : MODE_COL[pv.mode];
+    lines.push(`<div class="fh"><b style="color:${col}">${esc(pv.name)}</b> <span class="muted">${esc(u ? u.msName : '')}</span></div>`);
+    if (pv.hits.length) lines.push('<div>' + pv.hits.map((h) => `${esc(h.label)} <b class="dmgv">-${h.per}</b>`).join(' / ') + '</div>');
+    else if (pv.mode !== 'PL' && !(pv.mode === 'AB' && !pv.fxId)) lines.push(`<div class="muted">射程内に相手がいません${pv.nearest ? `(射程${Math.round(rangeOf(pv.reach))}、一番近い ${esc(pv.nearest.label)} は射程${Math.max(0, rangeOf(pv.nearest.d)).toFixed(1)}相当)` : ''}</div>`);
+    if (pv.ability) lines.push(`<div class="muted">${esc(pv.ability)}</div>`);
+  }
+  // 発動中の効果と、効果時間中の通常攻撃のダメージ(効果は1行ずつ。ダメージはそのユニットにかかっている効果すべて込み)
+  const short = (n) => (n.length > 8 ? n.slice(0, 7) + '…' : n);
+  for (const f of M.fx) {
+    const byUnit = new Map();
+    for (const b of f.buffs) { const k = b.side + ':' + b.slot; if (!byUnit.has(k)) byUnit.set(k, []); byUnit.get(k).push(b); }
+    const parts = [];
+    for (const [k, bs] of byUnit) {
+      const [sd, sl] = k.split(':').map(Number);
+      const bu = unitOf(sd, sl);
+      if (!bu) continue;
+      const eff = bs.map((b) => `${STAT_SHORT[b.stat] || b.stat}x${b.mult.toFixed(2)}`).join(' ');
+      let wd = bs.some((b) => ['ranged', 'melee', 'struct'].includes(b.stat)) ? windowDamage(sd, sl, f.dur) : null;
+      if (wd && wd.total === wd.base) wd = null; // 今のロック先へのダメージが変わらない効果(使わない方の攻撃力など)は出さない
+      const diff = wd ? wd.total - wd.base : 0;
+      parts.push(`<span class="fu">${esc(short(bu.msName))} ${eff}`
+        + (wd ? ` <span class="win">→ ${f.dur}秒で${esc(short(wd.lk.label))}へ約${wd.n}発 <b>${wd.total}</b>(${diff > 0 ? '+' : ''}${diff})</span>` : '') + '</span>');
+    }
+    lines.push(`<div class="fx"><button data-fx="${esc(f.id)}">消す</button><span class="tag">${f.dur}秒</span> <b>${esc(short(f.name))}</b> ${parts.join(' / ')}</div>`);
+  }
+  el.innerHTML = `<button class="x" data-close="1">閉じる</button>` + lines.join('');
+  el.style.display = 'block';
+  el.querySelector('[data-close]').onclick = () => { M.preview = null; if (!M.fx.length) el.style.display = 'none'; else renderFxPanel(); draw(); };
+  el.querySelectorAll('[data-fx]').forEach((b) => { b.onclick = () => { M.fx = M.fx.filter((f) => f.id !== b.dataset.fx); if (M.preview && M.preview.fxId === b.dataset.fx) M.preview = null; renderFxPanel(); draw(); showInfo(); }; });
+}
+
+// 発動したスキルの射程・当たる相手・ダメージを戦場に描く
+function drawPreview() {
+  const pv = M.preview;
+  if (!pv) return;
+  const t = tokenOf(pv.owner.side, pv.owner.slot);
+  if (!t) { M.preview = null; return; }
+  const col = pv.mode === 'normal' ? '#ffffff' : pv.mode === 'PL' ? '#7fd4ff' : MODE_COL[pv.mode];
+  const x = X(t.x), y = Y(t.y);
+  ctx.save();
+  if (pv.reach) {
+    ctx.beginPath(); ctx.arc(x, y, X(pv.reach), 0, Math.PI * 2);
+    ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.setLineDash([8, 5]); ctx.globalAlpha = 0.9; ctx.stroke();
+    ctx.fillStyle = col; ctx.globalAlpha = 0.07; ctx.fill();
+  }
+  ctx.setLineDash([]); ctx.globalAlpha = 0.95;
+  for (const h of pv.hits) {
+    const hx = X(h.x), hy = Y(h.y);
+    ctx.strokeStyle = col; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.beginPath(); ctx.arc(hx, hy, h.r + 6, 0, Math.PI * 2); ctx.stroke();
+    // ダメージの数字は相手の上に(重ならない位置は placeDamageLabels が選ぶ)
+    const ly = hy - h.r - 12;
+    M.dmgLabels.push({ sx: hx - 1, sy: ly, ex: hx + 1, ey: ly, ux: 1, uy: 0, txt: '-' + h.per, col, side: pv.owner.side, big: true });
+  }
+  ctx.restore();
+}
+
+// 効果がかかっているユニットの印(強化は紫、弱体は灰の点線の輪)
+function drawFxMarks(t) {
+  let up = false, down = false;
+  for (const f of M.fx) for (const b of f.buffs) {
+    if (b.side !== t.side || b.slot !== t.slot) continue;
+    const good = b.stat === 'guard' ? b.mult < 1 : b.mult >= 1;
+    if (good) up = true; else down = true;
+  }
+  if (!up && !down) return;
+  const x = X(t.x), y = Y(t.y), r = tokenR() + 10;
+  ctx.save();
+  ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+  if (up) { ctx.strokeStyle = '#c9a6ff'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke(); }
+  if (down) { ctx.strokeStyle = '#9fb0c4'; ctx.beginPath(); ctx.arc(x, y, r + 4, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.restore();
+}
+
+// ---- ダメージ表示の置き場所 ----
+// ユニット(アイコンと下の名前・ゲージ)、拠点/戦艦(耐久ゲージと数値)、コスト/TIMEのゲージ、ほかのダメージ表示を障害物にして、
+// 矢印に沿って中点から前後へ、さらに矢印の左右へずらした候補のうち、いちばん重ならない位置を選ぶ
+const rectOverlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+function tokenLabelRect(u, x, y) {
+  if (M.label === 'none') return null;
+  ctx.save();
+  ctx.font = 'bold 10px sans-serif';
+  const nw = ctx.measureText(u.msName.length > 9 ? u.msName.slice(0, 8) + '…' : u.msName).width;
+  ctx.font = 'bold 9px sans-serif';
+  const pw = ctx.measureText(u.plName.length > 9 ? u.plName.slice(0, 8) + '…' : u.plName).width;
+  ctx.restore();
+  const w = Math.max(nw, pw, M.label === 'full' ? 55 : 0) + 4;
+  const h = M.label === 'full' ? 46 : 21;
+  return { x: x - w / 2, y: y - 1, w, h };
+}
+function labelObstacles(placed) {
+  const obs = [];
+  const r = tokenR();
+  for (const t of placed) {
+    const u = unitOf(t.side, t.slot);
+    if (!u) continue;
+    const x = X(t.x), y = Y(t.y), rr = r + 7;
+    obs.push({ x: x - rr, y: y - rr, w: rr * 2, h: rr * 2, wt: 3 }); // アイコンに乗るのは強く避ける
+    if (!t.dragging) { const lr = tokenLabelRect(u, x, y + r + 5); if (lr) obs.push(lr); }
+  }
+  for (const s of STRUCTS) {
+    const p = structPos(s);
+    const sr = X(P.STRUCT_RADIUS[s.kind]);
+    const half = s.kind === 'ship' ? sr * 0.7 : sr;
+    const hw = Math.max(s.kind === 'ship' ? sr * 1.4 : sr, Math.max(44, sr * 2.6) / 2) + 2;
+    obs.push({ x: X(p.x) - hw, y: Y(p.y) - half - 26, w: hw * 2, h: half * 2 + 52 });
+  }
+  for (const c of COSTS) { const cr = costRect(c); obs.push({ x: cr.x, y: cr.y - 12, w: cr.w, h: cr.h + 24 }); }
+  const tr = timerRect(); obs.push(tr);
+  return obs;
+}
+function placeDamageLabels(placed) {
+  const list = M.dmgLabels || [];
+  if (!list.length) return;
+  const obs = labelObstacles(placed);
+  ctx.save();
+  ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  // 矢印に沿った位置(0.5=中点)と、矢印から横へのずらし量(px)
+  const ALONG = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88];
+  const SIDEWAYS = [0, 11, -11, 20, -20, 30, -30, 42, -42];
+  for (const lb of list) {
+    ctx.font = lb.big ? 'bold 12px sans-serif' : 'bold 10px sans-serif';
+    const h = lb.big ? 16 : 13;
+    const w = ctx.measureText(lb.txt).width + 8;
+    const nx = -lb.uy, ny = lb.ux;
+    let best = null;
+    for (const off of SIDEWAYS) for (const k of ALONG) {
+      const cx = lb.sx + (lb.ex - lb.sx) * k + nx * off, cy = lb.sy + (lb.ey - lb.sy) * k + ny * off;
+      const rc = { x: cx - w / 2, y: cy - h / 2, w, h };
+      // 画面の外にはみ出すのは大きく減点
+      let score = (rc.x < 0 || rc.y < 0 || rc.x + w > view.w || rc.y + h > view.h) ? 1e6 : 0;
+      for (const o of obs) score += rectOverlap(rc, o) * (o.wt || 1);
+      // 同じ重なり具合なら、中点に近く矢印に近いほうを選ぶ
+      score += Math.abs(off) * 0.6 + Math.abs(k - 0.5) * 8;
+      if (!best || score < best.score) best = { score, rc, cx, cy, off, ax: cx - nx * off, ay: cy - ny * off };
+      if (score === 0) break;
+    }
+    obs.push({ ...best.rc, wt: 20 }); // ダメージ表示どうしの重なりはいちばん避ける
+    const { rc, cx, cy } = best;
+    // 矢印から離れた位置になったときは、どの矢印の数字かわかるよう細い線でつなぐ
+    if (Math.abs(best.off) >= 20) {
+      ctx.strokeStyle = `rgba(${SIDE_RGB[lb.side]},0.7)`; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(best.ax, best.ay); ctx.lineTo(cx - nx * (h / 2), cy - ny * (h / 2)); ctx.stroke();
+      ctx.fillStyle = `rgb(${SIDE_RGB[lb.side]})`; ctx.beginPath(); ctx.arc(best.ax, best.ay, 2, 0, Math.PI * 2); ctx.fill();
+    }
+    // 読みやすいよう暗い下地に陣営色のふちを付ける
+    ctx.fillStyle = 'rgba(8,12,18,0.82)'; ctx.strokeStyle = `rgba(${SIDE_RGB[lb.side]},0.8)`; ctx.lineWidth = 1;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(rc.x, rc.y, rc.w, rc.h, 4); else ctx.rect(rc.x, rc.y, rc.w, rc.h);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = lb.col; ctx.fillText(lb.txt, cx, cy + 0.5);
   }
   ctx.restore();
 }
@@ -764,6 +1126,14 @@ function drawToken(t) {
   ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 1; ctx.stroke();
   ctx.fillStyle = '#ffd54a'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(String(u.cost), x - r * 0.8, y - r * 0.8 + 0.5);
+  // 所属コート(右上に 左/右)。置いた位置と違う所属に切り替えたときは黄色で目立たせる
+  if (!t.dragging) {
+    const lane = laneOf(t), moved = lane !== (t.x < 0.5 ? 0 : 1);
+    ctx.fillStyle = 'rgba(0,0,0,.8)'; ctx.beginPath(); ctx.arc(x + r * 0.8, y - r * 0.8, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = moved ? '#ffd54a' : SIDE_COL[t.side]; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = moved ? '#ffd54a' : '#fff'; ctx.font = 'bold 9px sans-serif';
+    ctx.fillText(lane === 0 ? '左' : '右', x + r * 0.8, y - r * 0.8 + 0.5);
+  }
   if (M.label !== 'none' && !t.dragging) drawTokenLabel(u, x, y + r + 5);
   ctx.restore();
 }
@@ -821,6 +1191,20 @@ function startDrag(ev, side, slot, from) {
     offY: from === 'token' ? r.top + Y(t.y) - ev.clientY : (ev.pointerType === 'touch' ? -56 : 0),
   };
   document.getElementById('ghost').style.backgroundImage = `url('${IMG(unitOf(side, slot).msNumber)}')`;
+  // スマホ(タッチ)では、動かさずに少し長押ししたときだけ詳細を出す。動かすときに詳細が出て邪魔にならないように
+  if (ev.pointerType !== 'mouse') {
+    M.drag.timer = setTimeout(() => {
+      const d = M.drag;
+      if (!d || d.side !== side || d.slot !== slot || d.active) return;
+      d.longPress = true;
+      if (navigator.vibrate) navigator.vibrate(15);
+      // 戦場のユニットは発動メニュー(詳細もここから)、手札のカードはそのまま詳細
+      const tok = from === 'token' && tokenOf(side, slot);
+      if (tok) { draw(); openUnitMenu(tok, d.x0, d.y0); return; }
+      M.sel = { side, slot }; M.selTac = null;
+      refreshTrays(); draw(); showInfo();
+    }, 400);
+  }
 }
 
 function dragMove(ev) {
@@ -828,7 +1212,9 @@ function dragMove(ev) {
   if (!d || ev.pointerId !== d.id) return;
   if (!d.active && Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) > 8) {
     d.active = true;
-    M.sel = { side: d.side, slot: d.slot };
+    clearTimeout(d.timer);
+    // 動かし始めたら詳細は閉じる(動かしているユニットの選択も外す)
+    if (M.sel && (isSel(d.side, d.slot) || ev.pointerType !== 'mouse')) M.sel = null;
     hideInfo();
   }
   if (!d.active) return;
@@ -845,16 +1231,24 @@ function dragEnd(ev) {
   const d = M.drag;
   if (!d || ev.pointerId !== d.id) return;
   M.drag = null;
+  clearTimeout(d.timer);
   document.getElementById('ghost').style.display = 'none';
   if (!d.active) {
-    // 動かさずに離したらタップ: 選択を切り替えてパラメータを出す
-    M.sel = isSel(d.side, d.slot) ? null : { side: d.side, slot: d.slot };
+    // 長押しで詳細を出したあとは、離しても開いたまま
+    if (d.longPress) return;
+    // マウスのクリック: 選択を切り替えて詳細を出す。タッチの短いタップ: 開いている詳細を閉じるだけ
+    if (ev.pointerType === 'mouse') M.sel = isSel(d.side, d.slot) ? null : { side: d.side, slot: d.slot };
+    else if (M.sel) M.sel = null;
+    else return;
   } else {
     const pos = toField(ev.clientX + d.offX, ev.clientY + d.offY, 14);
     const wasPlaced = !!tokenOf(d.side, d.slot);
     const cost = unitOf(d.side, d.slot).cost;
+    // 所属コート: 新しく置いたときと、反対側の半分へ動かしたときは置いた位置で決め直す。同じ半分の中で動かしただけなら切り替えた所属を保つ
+    const prev = tokenOf(d.side, d.slot);
+    const lane = pos && prev && (prev.x < 0.5) === (pos.x < 0.5) ? laneOf(prev) : pos && pos.x < 0.5 ? 0 : 1;
     M.tokens = M.tokens.filter((t) => !(t.side === d.side && t.slot === d.slot));
-    if (pos) M.tokens.push({ side: d.side, slot: d.slot, x: +pos.x.toFixed(4), y: +pos.y.toFixed(4) });
+    if (pos) M.tokens.push({ side: d.side, slot: d.slot, x: +pos.x.toFixed(4), y: +pos.y.toFixed(4), lane });
     else if (isSel(d.side, d.slot)) M.sel = null;
     // 新しく出したらコストを払い、手札に戻したら返す(置いたまま動かしただけなら変わらない)
     if (pos && !wasPlaced) adjustCost(d.side, -cost);
@@ -1003,12 +1397,18 @@ canvas.addEventListener('pointerdown', (ev) => {
   // 何もない所をタップしたら選択を外す
   M.sel = null; M.selTac = null; refreshTrays(); draw(); showInfo();
 });
+// PCは右クリックで発動メニュー
+canvas.addEventListener('contextmenu', (ev) => {
+  ev.preventDefault();
+  const t = hitToken(ev.clientX, ev.clientY);
+  if (t) openUnitMenu(t, ev.clientX, ev.clientY);
+});
 document.addEventListener('pointermove', (ev) => { if (!hpDragMove(ev)) dragMove(ev); });
 document.addEventListener('pointerup', (ev) => { if (!hpDragEnd(ev)) dragEnd(ev); });
 document.addEventListener('pointercancel', (ev) => {
   if (M.hpDrag && ev.pointerId === M.hpDrag.id) { clearTimeout(M.hpDrag.timer); M.hpDrag = null; save(); draw(); return; }
   if (!M.drag || ev.pointerId !== M.drag.id) return;
-  M.drag = null; document.getElementById('ghost').style.display = 'none'; draw();
+  clearTimeout(M.drag.timer); M.drag = null; document.getElementById('ghost').style.display = 'none'; draw();
 });
 
 // ================= パラメータ表示 =================
@@ -1118,8 +1518,10 @@ function showInfo() {
   const el = document.getElementById('info');
   renderTacChips();
   if (M.sel) M.selTac = null;
-  if (M.selTac && !M.drag) { showTacticInfo(el); return; }
-  if (!M.sel || M.drag) { hideInfo(); return; }
+  // 動かしている間だけ隠す(長押し中は指を置いたままでも出す)
+  const moving = M.drag && M.drag.active;
+  if (M.selTac && !moving) { showTacticInfo(el); return; }
+  if (!M.sel || moving) { hideInfo(); return; }
   const { side, slot } = M.sel;
   const u = unitOf(side, slot);
   if (!u) { hideInfo(); return; }
@@ -1165,6 +1567,9 @@ function showInfo() {
       : `${esc(mine.label)}(${mine.inRange ? '射程内' : '射程外、近づいて攻撃'} / 射程${Math.max(0, rangeOf(mine.dist)).toFixed(1)}相当)`
         + `<br>1発 <b>${mine.per}</b>${mine.adv > 1 ? '(有利)' : mine.adv < 1 ? '(不利)' : ''}${mine.defended ? '(防衛中で軽減)' : ''}`
         + ` / ${mine.struct ? '残り耐久' : 'HP'} ${mine.hp} → 撃破まで約${mine.hits}発(約${Math.round(mine.hits * P.ATTACK_INTERVAL)}秒)`;
+    const ln = laneOf(t);
+    parts.push(sec('所属コート', `<span class="lanesw"><button data-lane="0" class="${ln === 0 ? 'on' : ''}">左</button><button data-lane="1" class="${ln === 1 ? 'on' : ''}">右</button></span>`
+      + ` <span class="muted">同じコートの敵ユニットだけをロックします</span>`));
     parts.push(sec('ロック', lockTxt + (by.length ? `<br><span class="muted">ロックされている: ${by.map((lk) => esc(lk.def.msName) + `(1発${lk.per}${lk.inRange ? '、射程内' : ''})`).join('、')}</span>` : '')));
     // 置いてある敵との距離(射程値に直したもの)
     const foes = M.tokens.filter((o) => o.side !== side).map((o) => {
@@ -1195,11 +1600,15 @@ function damageHtml(u) {
   }
   if (u.sp) rows.push(['戦術技', MODE_COL.SP, u.sp.power * P.SP_DAMAGE_PER_POWER]);
   if (u.sp && u.sp.eb) rows.push(['EB', MODE_COL.EB, u.sp.eb.power * P.SP_DAMAGE_PER_POWER]);
+  if (u.sp && u.sp.squad) rows.push(['SQUAD SP', MODE_COL.SQ, u.sp.squad.power * P.SP_DAMAGE_PER_POWER]);
+  if (u.sp && u.sp.united) rows.push(['UNITED SP', MODE_COL.UT, u.sp.united.power * P.SP_DAMAGE_PER_POWER]);
+  // MSアビリティの攻撃はユニットにだけ当たる(バトルシミュと同じ: 攻撃力の高い方 x DAMAGE_PER_ATK x 1.5)
+  if (u.ability && u.ability.damage) rows.push(['MSアビリティ', MODE_COL.AB, abilityRaw(u), true]);
   const adv = TYPE_ADV_OF[u.ptype], weak = Object.keys(TYPE_ADV_OF).find((k) => TYPE_ADV_OF[k] === u.ptype);
   const t = tm(u.ptype);
   return '<div class="dmg"><div class="dh"><span>1発のダメージ(推定)</span><span>対ユニット</span><span>対拠点</span></div>'
-    + rows.map(([l, c, raw]) => `<div><span style="color:${c}">${l}</span><span><b>${rd(raw)}</b>`
-      + `${adv ? `<i class="up">${rd(raw * t.adv)}</i>` : ''}${weak ? `<i class="dn">${rd(raw * t.dis)}</i>` : ''}</span><span><b>${rd(raw * sm)}</b></span></div>`).join('')
+    + rows.map(([l, c, raw, unitOnly]) => `<div><span style="color:${c}">${l}</span><span><b>${rd(raw)}</b>`
+      + `${adv ? `<i class="up">${rd(raw * t.adv)}</i>` : ''}${weak ? `<i class="dn">${rd(raw * t.dis)}</i>` : ''}</span><span><b>${unitOnly ? '-' : rd(raw * sm)}</b></span></div>`).join('')
     + `<div class="dn2">${adv ? `<i class="up">黄</i>=対${adv}(有利) ` : ''}${weak ? `<i class="dn">灰</i>=対${weak}(不利) ` : ''}${u.ptype === '制圧' ? '制圧は拠点に有利 ' : ''}拠点は防衛ユニットが守っていると約3割</div></div>`;
 }
 
@@ -1274,6 +1683,10 @@ function finishInfo(el, u, t, side, slot, html) {
   placeInfo(el, onRight);
   el.style.display = 'block';
   document.getElementById('infoCardSub').onclick = () => { M.infoMode = M.infoMode === 'pilot' ? 'unit' : 'pilot'; showInfo(); };
+  el.querySelectorAll('[data-lane]').forEach((b) => { b.onclick = () => {
+    if (!t) return;
+    t.lane = +b.dataset.lane; save(); draw(); showInfo();
+  }; });
 }
 
 // ================= デッキ設定 =================
@@ -1448,7 +1861,7 @@ function setToggle(id, on) { document.getElementById(id).classList.toggle('on', 
   // 名前とゲージ → 名前だけ → なし の順に切り替え
   document.getElementById('nameBtn').onclick = () => { M.label = { full: 'name', name: 'none', none: 'full' }[M.label]; setLabelBtn(); save(); draw(); };
   // 全て戻す: ユニットを手札に戻し、拠点/戦艦の耐久を満タン、コストを15に戻す
-  document.getElementById('clearBtn').onclick = () => { M.tokens = []; M.sel = null; M.hp = {}; save(); refreshTrays(); updatePct(); draw(); showInfo(); };
+  document.getElementById('clearBtn').onclick = () => { M.tokens = []; M.sel = null; M.hp = {}; M.fx = []; M.preview = null; renderFxPanel(); save(); refreshTrays(); updatePct(); draw(); showInfo(); };
   updatePct();
   resize();
   showInfo(); // PCでは右の欄に案内を出す
