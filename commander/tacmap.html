@@ -216,7 +216,7 @@ body.desk #sheet .pv .tp { font-size: 9px; padding: 0 3px; }
     <li>殲滅/制圧のユニットとコマンダーには<b>攻め先</b>(左の相手/右の相手)があります。自陣の中央の点線より左に置くと左、右に置くと右(実機と同じ)。詳細で切り替えられます。</li>
     <li>制圧は攻め先への拠点を占拠しに向かい、自分の拠点なら相手の戦艦を狙います。殲滅とコマンダーは近くの敵ユニットを優先。防衛は自分の戦艦か拠点を守ります。</li>
     <li><b>拠点をタップ</b>すると、占拠した陣営(中立/隣の陣営)を選べます。戦艦は左右にドラッグで耐久(推定)を増減。戦艦へのダメージはそのまま勝利ポイントです。手札の上の pt もドラッグで増減できます。</li>
-    <li>戦場の右下の<b>左拡大</b>で自分と左の相手の側、<b>右拡大</b>で右の相手の側を大きく表示します。スマホは<b>2本指で広げても拡大</b>できます。拡大中は何もない所をドラッグで表示を動かせます。「全体」で戻ります。</li>
+    <li>戦場の右下の<b>左拡大</b>で自分と左の相手の側、<b>右拡大</b>で右の相手の側を大きく表示します。スマホは<b>2本指で広げても拡大</b>できます。PCは<b>マウスホイール</b>か<b>トラックパッドのピンチ</b>で、カーソルの位置を中心に拡大・縮小します。拡大中は何もない所をドラッグで表示を動かせます。「全体」で戻ります。</li>
     <li>上の<b>ダメ計</b>で、今のロック関係のまま何サイクル(全員が1発ずつ当てる間)で落ちるかを、相手ごとに見られます。</li>
     <li>防衛のユニットからは、守っている戦艦/拠点へ<b>緑の点線の矢印</b>と守る範囲の円が出ます。円に敵が入るとその敵にロックし直します。守る対象は詳細の「守る対象」で選べます(占拠した拠点も選べます)。</li>
     <li>ユニットの下に名前とATK/HPのゲージが出ます(上の「表示」で 名前とゲージ / 名前 / なし を切り替え)。コマンダーのATK/HPはカードに無いので、詳細で入力できます。</li>
@@ -491,6 +491,29 @@ function expandCanvas() {
   draw();
 }
 function setZoom(z) { M.zoom = z; view.pinched = false; save(); resize(); showInfo(); }
+// ---- PC: ホイールとトラックパッドのピンチで拡大 ----
+// ホイール、またはトラックパッドのピンチ(ctrl+ホイールとして届く。Safari は gesture イベント)で、カーソルの位置を中心に拡大・縮小する。
+// 縮めて戦場の全体が入る大きさまで戻したら、全体表示(元の大きさ)に戻す
+const wheelFactor = (ev) => { const k = ev.deltaMode === 1 ? 40 : ev.deltaMode === 2 ? 400 : 1; return Math.exp(-ev.deltaY * k * (ev.ctrlKey ? 0.01 : 0.0015)); };
+function zoomAtClient(f, cx, cy) {
+  if (f < 1 && M.zoom === 'all') return;
+  expandCanvas();
+  if (M.zoom === 'all') M.zoom = 'pinch'; // キャンバスが既に広いときも、拡大中として扱う
+  const r = canvas.getBoundingClientRect();
+  const mx = cx - r.left, my = cy - r.top;
+  const minW = Math.min(view.cw, view.ch / FIELD_H), maxW = view.cw / 0.25;
+  const fx = (mx + view.ox) / view.w, fy = (my + view.oy) / view.w;
+  const w = Math.min(maxW, Math.max(minW, view.w * f));
+  if (f < 1 && w <= minW * 1.03) { setZoom('all'); return; }
+  view.w = w; view.h = w * FIELD_H;
+  view.ox = fx * w - mx; view.oy = fy * w - my;
+  view.pinched = true;
+  clampView(); updateZoomBtns(); draw();
+}
+canvas.addEventListener('wheel', (ev) => { ev.preventDefault(); zoomAtClient(wheelFactor(ev), ev.clientX, ev.clientY); }, { passive: false });
+let gestureScale = 1;
+canvas.addEventListener('gesturestart', () => { gestureScale = 1; });
+canvas.addEventListener('gesturechange', (e) => { zoomAtClient(e.scale / gestureScale, e.clientX, e.clientY); gestureScale = e.scale; });
 // ---- ピンチで拡大(スマホ) ----
 // 2本指で広げる/縮める。小さくしても戦場の全体が入る大きさまで、大きくしても戦場の4分の1まで。
 // 拡大中は何もない所を1本指でドラッグして表示を動かす。「全体」で元に戻す
@@ -630,7 +653,8 @@ function computeLocks() {
       const b = baseBetween(t.side, es);
       const sb = STRUCTS.find((x) => x.base === b);
       const s = ownerOf(b) === t.side ? STRUCTS.find((x) => x.side === es && x.kind === 'ship') : sb;
-      target = { struct: true, s, tok: s, capture: s.kind === 'base' };
+      // capture: 中立の拠点は「占拠」、相手が占拠している拠点は「奪取」
+      target = { struct: true, s, tok: s, capture: s.kind === 'base' ? (ownerOf(b) == null ? '占拠' : '奪取') : false };
     }
     const r = target.struct ? STRUCT_R[target.s.kind] : 0;
     const d = Math.max(0, dist(t, target.tok) - r);
@@ -830,7 +854,15 @@ function drawLock(lk) {
   const x0 = X(f.x), y0 = X(f.y), x1 = X(tg.tok.x), y1 = X(tg.tok.y);
   const len = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / len, uy = (y1 - y0) / len;
   const r0 = tokenR() + 4, r1 = tg.struct ? X(STRUCT_R[tg.s.kind]) * 1.1 + 4 : tokenR() + 4;
-  if (len <= r0 + r1) return;
+  if (len <= r0 + r1) {
+    // 相手に重なるほど近い(拠点の上で占拠している等)ときは矢印を描けないので、ユニットの上に文字だけ出す
+    if (!M.sel || (M.sel.side === f.side && M.sel.slot === f.slot)) {
+      const txt = tg.capture ? tg.capture + '中' : lk.per ? (tg.taunt ? '誘導 ' : '') + '-' + lk.per : '';
+      const ly = y0 - r0 - 8;
+      if (txt) M.dmgLabels.push({ sx: x0 - 1, sy: ly, ex: x0 + 1, ey: ly, ux: 1, uy: 0, txt, col: tg.capture ? '#cfd8e3' : '#ffffff', side: f.side });
+    }
+    return;
+  }
   const ox = -uy * 3, oy = ux * 3;
   const sx = x0 + ux * r0 + ox, sy = y0 + uy * r0 + oy, ex = x1 - ux * r1 + ox, ey = y1 - uy * r1 + oy;
   const rel = M.sel && ((M.sel.side === f.side && M.sel.slot === f.slot) || (!tg.struct && M.sel.side === tg.tok.side && M.sel.slot === tg.tok.slot));
@@ -844,7 +876,7 @@ function drawLock(lk) {
   ctx.restore();
   // 数字は1発のダメージ。拠点へ向かうものは「占拠」、戦艦へのダメージはそのまま勝利ポイント
   if (!M.sel || rel) {
-    if (tg.capture) M.dmgLabels.push({ sx, sy, ex, ey, ux, uy, txt: '占拠', col: '#cfd8e3', side: f.side });
+    if (tg.capture) M.dmgLabels.push({ sx, sy, ex, ey, ux, uy, txt: tg.capture, col: '#cfd8e3', side: f.side });
     else if (lk.per) M.dmgLabels.push({ sx, sy, ex, ey, ux, uy, txt: (tg.taunt ? '誘導 ' : '') + '-' + lk.per, col: lk.adv > 1 ? '#ffd54a' : lk.adv < 1 ? '#9fb0c4' : '#ffffff', side: f.side });
   }
 }
@@ -1013,8 +1045,8 @@ function dragEnd(ev) {
     M.tokens = M.tokens.filter((t) => !(t.side === d.side && t.slot === d.slot));
     if (pos) {
       const tok = { side: d.side, slot: d.slot, x: +pos.x.toFixed(4), y: +pos.y.toFixed(4) };
-      // 攻め先は、手動で切り替えていて大きく動かしていなければ保つ
-      if (prev && (prev.aim === 0 || prev.aim === 1) && dist(prev, tok) < 0.15) tok.aim = prev.aim;
+      // 攻め先は、手動で切り替えていれば保つ。ただし置き場所で決まる攻め先が変わる所(自陣の中央線の反対側など)へ動かしたら、置き場所で決め直す
+      if (prev && (prev.aim === 0 || prev.aim === 1) && aimOf({ side: prev.side, x: prev.x, y: prev.y }) === aimOf({ side: tok.side, x: tok.x, y: tok.y })) tok.aim = prev.aim;
       if (prev && prev.guard) tok.guard = prev.guard; // 守る対象は動かしても保つ(実機も移動指示で変える)
       M.tokens.push(tok);
     } else if (isSel(d.side, d.slot)) M.sel = null;
@@ -1270,7 +1302,7 @@ function calcHtml() {
     const gs = list.filter((g) => g.side === side).sort((a, b) => (a.struct === b.struct ? 0 : a.struct ? 1 : -1));
     parts.push(`<h2 style="color:${SIDE_COL[side]}">${SIDE_NAME[side]}への攻撃</h2>` + (gs.length ? gs.map(card).join('') : '<div class="out">ロックしているユニットがいません</div>'));
   }
-  if (capture.length) parts.push(`<h2>拠点の占拠に向かっている</h2><div class="at">${capture.map((l) => `${SIDE_NAME[l.from.side]}: ${esc(l.u.msName)} → ${esc(l.label)}`).join('<br>')}</div>`);
+  if (capture.length) parts.push(`<h2>拠点の占拠・奪取に向かっている</h2><div class="at">${capture.map((l) => `${SIDE_NAME[l.from.side]}: ${esc(l.u.msName)} → ${esc(l.label)}(${l.target.capture})`).join('<br>')}</div>`);
   if (unknown.length) parts.push(`<div class="out" style="margin-top:6px">コマンダーのATKはカードに無いので、コマンダーの攻撃は含めていません(${unknown.length}件)</div>`);
   return parts.join('');
 }
@@ -1363,7 +1395,7 @@ function showInfo() {
     const by = M.locks.filter((lk) => lk.target && !lk.target.struct && lk.target.tok.side === side && lk.target.tok.slot === slot);
     const lockTxt = !mine || !mine.target ? `待機(${mine && mine.guard ? esc(mine.guard.kind === 'ship' ? '自分の戦艦' : mine.guard.label) + 'を守っている。' : ''}近づいた敵がいない)`
       : `${esc(mine.label)}(${mine.inRange ? '射程内' : '射程外、近づいて攻撃'})<br>1発 <b>${mine.per == null ? '不明' : mine.per}</b>${mine.adv > 1 ? '(有利)' : mine.adv < 1 ? '(不利)' : ''}`
-        + (mine.target.capture ? '<br><span class="muted">中立/相手の拠点へ向かって占拠する</span>' : mine.target.struct ? '' : mine.hp ? ` / HP ${mine.hp} → 撃破まで約${mine.hits}発(約${Math.round(mine.hits * P.ATTACK_INTERVAL)}秒)` : '')
+        + (mine.target.capture === '占拠' ? '<br><span class="muted">中立の拠点へ向かって占拠する。占拠すると次は相手の戦艦を狙う</span>' : mine.target.capture ? '<br><span class="muted">相手が占拠している拠点を奪い返しに行く</span>' : mine.target.struct ? '' : mine.hp ? ` / HP ${mine.hp} → 撃破まで約${mine.hits}発(約${Math.round(mine.hits * P.ATTACK_INTERVAL)}秒)` : '')
         + (mine.target.struct && mine.target.s.kind === 'ship' ? `<br><span class="muted">戦艦へのダメージはそのまま勝利ポイント(1発 +${mine.per}pt)</span>` : '');
     parts.push(sec('ロック', lockTxt + (by.length ? `<br><span class="muted">ロックされている: ${by.map((lk) => esc(lk.u.msName) + '(1発' + lk.per + ')').join('、')}</span>` : '')));
   } else parts.push('<div class="sec muted">戦場に置くと、射程とロック先が出ます。</div>');
