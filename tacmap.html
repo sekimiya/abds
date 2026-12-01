@@ -206,6 +206,11 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
 #buffSheet .add { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
 #buffSheet .add select, #buffSheet .add input { font-size: 16px; background: var(--panel); color: #e8eef5; border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; }
 #buffSheet .add input { width: 64px; }
+#buffSheet .tg.off { opacity: .75; }
+#buffSheet .tg.all { border-style: dashed; }
+#buffSheet .bg { margin-top: 5px; }
+#buffSheet .bg .bt { font-size: 11px; font-weight: 700; color: #cfd8e3; }
+#buffSheet .bg .sk { margin-top: 3px; }
 #deckSheet { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.6); display: none; align-items: flex-end; justify-content: center; }
 #deckSheet .inner { width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; background: var(--bg); border-radius: 12px 12px 0 0;
   border: 1px solid var(--line); padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); }
@@ -379,7 +384,7 @@ body.desk canvas#field { cursor: default; }
     <li>ロックのダメージは距離で武器が変わります。メインの射程内ならメイン、メインが届かずサブだけ届くならサブで計算します(詳細とダメ計にどちらの武器か出ます)。</li>
     <li>ユニットの長押しメニューの<b>表示を一時的に隠す</b>で、射程・ロック・ダメージ・名前を消してアイコンだけにできます。左上の「表示を戻す」で戻ります。</li>
     <li>上の<b>ダメ計</b>で、今のロック関係のまま何サイクル(全員が1発ずつ当てる間)で落ちるかを、相手ごとに見られます。戦術技とMSアビリティを先に撃った場合も出ます。</li>
-    <li>上の<b>バフ</b>で、戦場のユニットごとに戦術技・EB・SQUAD SP・UNITED SP・MSアビリティ・PLスキルの強化/弱体を<b>ON/OFF</b>して、発動した状態を再現できます(スキルは撃たずに効果だけ)。効果文から読めない効果や作戦カードの効果は「手動で追加」で、ユニットか拠点/戦艦を選んで%を入れます。ONの効果はロックのダメージとダメ計に掛かります。</li>
+    <li>上の<b>バフ</b>で、戦術技・EB・SQUAD SP・UNITED SP・MSアビリティ・PLスキルの強化/弱体を<b>ON/OFF</b>して、発動した状態を再現できます(スキルは撃たずに効果だけ)。かかる可能性のある効果を、<b>全体バフ</b>(全味方・全敵。ONで対象の全員)、ユニットごとの<b>自バフ</b>(自分の技)・<b>他バフ</b>(味方の技で範囲内の味方に)・<b>弱体</b>(相手の技で当てられた時)に分けて出します。効果文から読めない効果や作戦カードの効果は「手動で追加」で、ユニットか拠点/戦艦を選んで%を入れます。ONの効果はロックのダメージとダメ計に掛かります。</li>
     <li>戦術技とMSアビリティの攻撃は、効果文の当てる相手が「敵」(敵単体に、ロックオン中の敵に など)なら<b>拠点と戦艦にも当たる</b>として計算します。「敵ユニット」と書かれた技はユニットにだけ当たります。今のロック先に届くなら、ロック先に撃ちます。</li>
     <li>拠点と戦艦を<b>少し長押し</b>すると「破壊する」「満タンに戻す」を選べます。拠点が壊れると、ロックの向きも変わります。</li>
     <li>ロックの矢印の途中の数字は、狙っている相手への1発のダメージ(推定)です。黄色は相性有利、灰色は不利。詳細の上部にも武器ごと・戦術技の対ユニット/対拠点ダメージ、ロックの欄に撃破まで何発かが出ます。</li>
@@ -409,7 +414,7 @@ body.desk canvas#field { cursor: default; }
 
 <div id="rotateHint">戦場が縦長なので、スマホは縦向きで使ってください。</div>
 
-<script src="./battle_engine.js?v=20261201b"></script>
+<script src="./battle_engine.js?v=20261201c"></script>
 <script src="./battle_common.js?v=20261201c"></script>
 <script>
 'use strict';
@@ -801,8 +806,8 @@ function drawSelRanges(t) {
 }
 
 // ================= ダメージの推定(バトルシミュと同じ式) =================
-// 通常攻撃1発 = 攻撃力 x DAMAGE_PER_ATK。ユニットにはタイプ相性(有利x1.5/不利x0.75)、
-// 拠点/戦艦には x STRUCT_DAMAGE(制圧はさらに x1.5、防衛ユニットが守っていれば x0.3)。戦術技は 威力 x SP_DAMAGE_PER_POWER。
+// 通常攻撃1発 = 攻撃力 x DAMAGE_PER_ATK。ユニットにはタイプ相性(有利 x TYPE_ADV / 不利 x TYPE_DISADV)、
+// 拠点/戦艦には x STRUCT_DAMAGE(制圧はさらに x SUPPRESS_STRUCT、防衛ユニットが守っていれば x DEFENDED_STRUCT)。戦術技は 威力 x SP_DAMAGE_PER_POWER。
 // クリティカル、バフ/デバフ、PLスキルは含めない
 const TYPE_ADV_OF = { '殲滅': '防衛', '防衛': '制圧' };
 function typeMult(attType, tgtType) {
@@ -1069,54 +1074,125 @@ function openCalc() {
 }
 document.getElementById('calcSheet').addEventListener('pointerdown', (e) => { if (e.target.id === 'calcSheet') e.currentTarget.style.display = 'none'; });
 // ================= バフタブ =================
-// 戦場に置いたユニットごとに、強化/弱体の効果を持つ技(戦術技/EB/SQUAD/UNITED/MSアビリティ/PLスキル)をON/OFFして、
-// その効果がかかった状態を再現する(射程や当たる相手のプレビューは出さない)。効果文から読めない効果は「手動で追加」で数値を入れる。
-// ONにした効果はロックのダメージ・ダメ計・効果時間中のダメージに掛かる(戦場の下の欄にも出る)
+// デッキのユニットごとに、かかる可能性のある強化/弱体を、かかり方で分けて並べ、ON/OFFでその状態を再現する(スキルは撃たない)。
+//   全体バフ = 全味方(タイプ・コスト指定を含む)や全敵にかかるもの。陣営ごとにまとめ、ONで対象の全員にかける
+//   自バフ   = 自分の技で自分にかかるもの(自身を中心とした範囲の味方も、自分の分はここ)
+//   他バフ   = 味方の技で、範囲内の味方としてかかるもの
+//   弱体     = 相手の技で、当てられた敵としてかかるもの
+// 効果文から読めない効果は「手動で追加」で数値を入れる。ONの効果はロックのダメージ・ダメ計・効果時間中のダメージに掛かる
 const BUFF_IDS = [['SP', '戦術技'], ['EB', 'EB'], ['SQ', 'SQUAD SP'], ['UT', 'UNITED SP'], ['AB', 'MSアビリティ'], ['PL', 'PLスキル']];
 const MANUAL_STATS = [['ranged', '遠距離攻撃力'], ['melee', '近距離攻撃力'], ['sp', '戦術技威力'], ['struct', '対拠点ダメージ'], ['guard', '被ダメージ'], ['mobility', '機動力']];
-const SCOPE_JP = { self: '自身', allies: '味方全員', nearAllies: '近くの味方', enemies: '敵全員', hit: '当てた敵', target: '当てた敵', structs: '味方の拠点/戦艦' };
-const actText = (a) => {
-  const who = SCOPE_JP[a.scope] || (a.scope.startsWith('allies:') ? '味方の' + a.scope.slice(7) : a.scope.startsWith('alliesCost:') ? `コスト${a.scope.slice(11)}以上の味方` : a.scope);
-  return TARGETING.includes(a.stat) ? `${who} ${STAT_SHORT[a.stat]}` : `${who} ${STAT_SHORT[a.stat] || a.stat}x${a.mult.toFixed(2)}`;
-};
-let buffMsg = null; // { key, text }
+// 効果のかかり方: self=自分, near=自身を中心とした範囲の味方, all=全味方, debuff=当てた敵, alldebuff=全敵, structs=味方の拠点/戦艦
+function catOf(a) {
+  if (a.scope === 'self') return 'self';
+  if (a.scope === 'nearAllies') return 'near';
+  if (a.scope === 'allies' || a.scope.startsWith('allies:') || a.scope.startsWith('alliesCost:')) return 'all';
+  if (a.scope === 'hit' || a.scope === 'target') return 'debuff';
+  if (a.scope === 'enemies') return 'alldebuff';
+  if (a.scope === 'structs') return 'structs';
+  return null;
+}
+const SCOPE_JP = { allies: '全味方', enemies: '全敵', structs: '味方の拠点/戦艦' };
+const scopeJp = (sc) => SCOPE_JP[sc] || (sc.startsWith('allies:') ? `全味方の${sc.slice(7)}` : sc.startsWith('alliesCost:') ? `コスト${sc.slice(11)}以上の全味方` : '');
+const effText = (acts) => acts.map((a) => (TARGETING.includes(a.stat) ? STAT_SHORT[a.stat] : `${STAT_SHORT[a.stat] || a.stat}x${a.mult.toFixed(2)}`)).join(' / ');
+// 全体バフを受けるユニット(デッキの全員から、タイプ・コストの指定に合うもの)
+function allyReceivers(side, scope) {
+  return M.units[side].filter((u) => scope === 'allies' || (scope.startsWith('allies:') && u.ptype === scope.slice(7)) || (scope.startsWith('alliesCost:') && u.cost >= +scope.slice(11)));
+}
+// デッキの全ユニットの技から、かかり方ごとの効果を集める: [{ src:{side,slot}, u, id, lb, name, dur, cat, acts }]
+function buffSources() {
+  const out = [];
+  for (const side of [0, 1]) for (const u of M.units[side]) for (const [id, lb] of BUFF_IDS) {
+    const def = skillDef(u, id);
+    const groups = new Map();
+    for (const a of buffActions(def)) { const c = catOf(a); if (!c) continue; if (!groups.has(c)) groups.set(c, []); groups.get(c).push(a); }
+    for (const [cat, acts] of groups) out.push({ src: { side, slot: u.slot }, u, id, lb, name: def.name, dur: Math.max(...acts.map((a) => a.dur || def.dur)), cat, acts });
+  }
+  return out;
+}
+// 効果を受けるユニット(rcv)。'*' はかかり方で決まる全員
+function receiversOf(it, rcv) {
+  if (it.cat === 'self') return [it.src];
+  if (it.cat === 'near' || it.cat === 'debuff') return [rcv];
+  if (it.cat === 'structs') return [{ side: it.src.side, slot: 'structs' }];
+  if (it.cat === 'alldebuff') return M.units[1 - it.src.side].map((u) => ({ side: 1 - it.src.side, slot: u.slot }));
+  // all: 効果ごとに受ける相手が違うことがある(全味方の殲滅など)ので、buffsOf で効果ごとに決める
+  return null;
+}
+function buffsOf(it, rcv) {
+  const out = [];
+  for (const a of it.acts) {
+    const d = a.dur || it.dur;
+    const rs = it.cat === 'all' ? allyReceivers(it.src.side, a.scope).map((u) => ({ side: it.src.side, slot: u.slot })) : receiversOf(it, rcv);
+    for (const r of rs) out.push({ side: r.side, slot: r.slot, stat: a.stat, mult: a.mult, dur: d, cat: it.cat });
+  }
+  return out;
+}
+const isSrc = (f, it) => f.owner.side === it.src.side && f.owner.slot === it.src.slot && f.mode === it.id;
+// その効果が(rcv に)かかっているか。rcv が無いときは誰かにかかっていれば ON
+const buffOn = (it, rcv) => M.fx.some((f) => f.on !== false && isSrc(f, it) && f.buffs.some((b) => b.cat === it.cat && (!rcv || (b.side === rcv.side && b.slot === rcv.slot))));
+function toggleBuff(it, rcv) {
+  const match = (b) => b.cat === it.cat && (!rcv || (b.side === rcv.side && b.slot === rcv.slot));
+  if (buffOn(it, rcv)) {
+    for (const f of M.fx) if (isSrc(f, it)) f.buffs = f.buffs.filter((b) => !match(b));
+    M.fx = M.fx.filter((f) => f.buffs.length || f.mode === 'MANUAL');
+    if (M.preview && M.preview.fxId && !M.fx.some((f) => f.id === M.preview.fxId)) M.preview = null;
+    return;
+  }
+  const buffs = buffsOf(it, rcv);
+  if (!buffs.length) return;
+  M.fx.push({ id: `tab:${it.src.side}:${it.src.slot}:${it.id}:${it.cat}:${rcv ? rcv.side + ':' + rcv.slot : '*'}`, owner: { ...it.src }, name: it.name, mode: it.id, dur: it.dur, buffs, on: true });
+}
 function nowText(side, slot) {
   const xs = ['ranged', 'melee', 'sp', 'struct', 'guard', 'mobility'].map((k) => { const m = fxMult(side, slot, k); return Math.abs(m - 1) > 1e-6 ? `${STAT_SHORT[k]}x${m.toFixed(2)}` : ''; }).filter(Boolean);
   if (slot !== 'structs') for (const b of fxBuffs(side, slot)) if (!xs.includes(STAT_SHORT[b.stat])) xs.push(STAT_SHORT[b.stat]);
-  return xs.length ? `<div class="now">今かかっている効果: ${xs.join(' / ')}</div>` : '';
+  return xs.length ? `<div class="now">今かかっている効果の合計: ${xs.join(' / ')}</div>` : '';
 }
 const manualBtns = (side, slot) => M.fx.filter((f) => f.mode === 'MANUAL' && f.owner.side === side && f.owner.slot === slot)
   .map((f) => `<button class="man ${f.on !== false ? 'on' : ''}" data-man="${esc(f.id)}">${f.on !== false ? 'ON ' : ''}${esc(f.name)}<small>${f.dur}秒 / タップでOFF、もう一度で削除</small></button>`).join('');
+let buffItems = []; // ボタンの番号 → { it, rcv }
+function buffBtn(it, rcv, label) {
+  const on = buffOn(it, rcv);
+  const k = buffItems.push({ it, rcv }) - 1;
+  return `<button data-bk="${k}" class="${on ? 'on' : ''}">${on ? 'ON ' : ''}${label}<small>${esc(effText(it.acts))}(${it.dur}秒)</small></button>`;
+}
 function buffHtml() {
-  draw(); // ロックと当たる相手を今の配置で計算し直す
-  const placed = M.tokens.filter((t) => unitOf(t.side, t.slot));
-  const card = (t) => {
-    const u = unitOf(t.side, t.slot);
-    const items = BUFF_IDS.map(([id, lb]) => {
-      const def = skillDef(u, id), acts = buffActions(def);
-      if (!acts.length) return '';
-      const f = M.fx.find((x) => x.id === `${t.side}:${t.slot}:${id}`), on = !!f && f.on !== false;
-      return `<button data-bf="${t.side}:${t.slot}:${id}" class="${on ? 'on' : ''}">${on ? 'ON ' : ''}${lb}「${esc(def.name)}」<small>${esc(acts.map(actText).join(' / '))}(${def.dur}秒)</small></button>`;
-    }).join('') + manualBtns(t.side, t.slot);
-    const key = `${t.side}:${t.slot}`;
-    return `<div class="tg"><div class="hd"><span>${esc(u.msName)}</span><span class="muted">${u.ptype}</span></div>`
-      + (items ? `<div class="sk">${items}</div>` : '<div class="muted">効果文から読める強化/弱体はありません(下の「手動で追加」で入れられます)</div>')
-      + nowText(t.side, t.slot) + (buffMsg && buffMsg.key === key ? `<div class="msg">${esc(buffMsg.text)}</div>` : '') + '</div>';
-  };
-  const structCard = (side) => {
-    const fromSkills = M.fx.filter((f) => f.mode !== 'MANUAL' && f.on !== false && f.buffs.some((b) => b.side === side && b.slot === 'structs')).map((f) => esc(f.name));
-    const man = manualBtns(side, 'structs');
-    if (!fromSkills.length && !man) return '';
-    return `<div class="tg"><div class="hd"><span>${side === 0 ? '自分' : '相手'}の拠点/戦艦</span></div>${fromSkills.length ? `<div class="muted">${fromSkills.join('、')}</div>` : ''}${man ? `<div class="sk">${man}</div>` : ''}${nowText(side, 'structs')}</div>`;
+  draw();
+  buffItems = [];
+  const srcs = buffSources();
+  const nm = (u) => esc(u.msName.length > 12 ? u.msName.slice(0, 11) + '…' : u.msName);
+  const grp = (title, btns, note) => (btns ? `<div class="bg"><span class="bt">${title}</span>${note ? `<span class="muted"> ${note}</span>` : ''}<div class="sk">${btns}</div></div>` : '');
+  const card = (side, u) => {
+    const rcv = { side, slot: u.slot };
+    const placed = !!tokenOf(side, u.slot);
+    const self = srcs.filter((it) => it.src.side === side && it.src.slot === u.slot && (it.cat === 'self' || it.cat === 'near'))
+      .map((it) => buffBtn(it, it.cat === 'self' ? null : rcv, `${it.lb}「${esc(it.name)}」${it.cat === 'near' ? '(範囲の味方)' : ''}`)).join('');
+    const other = srcs.filter((it) => it.src.side === side && it.src.slot !== u.slot && it.cat === 'near')
+      .map((it) => buffBtn(it, rcv, `${nm(it.u)}の${it.lb}「${esc(it.name)}」`)).join('');
+    const debuff = srcs.filter((it) => it.src.side !== side && it.cat === 'debuff')
+      .map((it) => buffBtn(it, rcv, `${nm(it.u)}の${it.lb}「${esc(it.name)}」`)).join('');
+    const man = manualBtns(side, u.slot);
+    return `<div class="tg${placed ? '' : ' off'}"><div class="hd"><span>${esc(u.msName)}</span><span class="muted">${u.ptype}${placed ? '' : ' / 未出撃'}</span></div>`
+      + grp('自バフ', self) + grp('他バフ', other, '味方の技(範囲内の味方)') + grp('弱体', debuff, '相手の技(当てられた時)') + (man ? grp('手動', man) : '')
+      + (self || other || debuff || man ? '' : '<div class="muted">かかる可能性のある効果が効果文から読めません</div>')
+      + nowText(side, u.slot) + '</div>';
   };
   const part = (side, title, cls) => {
-    const ts = placed.filter((t) => t.side === side);
-    return `<h2 class="${cls}">${title}</h2>` + (ts.length ? ts.map(card).join('') : '<div class="muted">戦場に置いたユニットがいません</div>') + structCard(side);
+    // 全体バフ(全味方/タイプ・コスト指定の全味方)と、相手からの全敵への弱体、味方の拠点/戦艦への効果
+    const all = srcs.filter((it) => it.src.side === side && it.cat === 'all')
+      .map((it) => buffBtn(it, null, `${nm(it.u)}の${it.lb}「${esc(it.name)}」<span class="muted">${esc([...new Set(it.acts.map((a) => scopeJp(a.scope)))].join('・'))}</span>`)).join('');
+    const allDebuff = srcs.filter((it) => it.src.side !== side && it.cat === 'alldebuff')
+      .map((it) => buffBtn(it, null, `${nm(it.u)}の${it.lb}「${esc(it.name)}」<span class="muted">全敵</span>`)).join('');
+    const structs = srcs.filter((it) => it.src.side === side && it.cat === 'structs')
+      .map((it) => buffBtn(it, null, `${nm(it.u)}の${it.lb}「${esc(it.name)}」`)).join('') + manualBtns(side, 'structs');
+    const top = grp('全体バフ', all, 'ONで対象の全員にかかる') + grp('全体弱体', allDebuff, '相手の技で全員にかかる') + grp('拠点/戦艦', structs);
+    return `<h2 class="${cls}">${title}</h2>` + (top ? `<div class="tg all">${top}${nowText(side, 'structs')}</div>` : '')
+      + M.units[side].map((u) => card(side, u)).join('');
   };
-  const opts = placed.map((t) => `<option value="${t.side}:${t.slot}">${t.side === 0 ? '自分' : '相手'}: ${esc(unitOf(t.side, t.slot).msName)}</option>`).join('')
+  const opts = [0, 1].flatMap((side) => M.units[side].map((u) => `<option value="${side}:${u.slot}">${side === 0 ? '自分' : '相手'}: ${esc(u.msName)}</option>`)).join('')
     + '<option value="0:structs">自分の拠点/戦艦</option><option value="1:structs">相手の拠点/戦艦</option>';
   return `<div class="row"><b>バフ(強化/弱体を発動した状態にする)</b><button id="buffClose">閉じる</button></div>`
-    + `<div class="muted">技をタップするとON/OFF。スキルを撃たずに、効果がかかった状態だけを再現します。ONの効果はロックのダメージ・ダメ計・効果時間中のダメージに掛かります。倍率は効果文から読んだ推定(小アップ1.1/中1.2/大1.3倍、大きさの指定なしは1.15倍)です。当てた敵に付く弱体は、射程内に敵がいるときだけ付きます</div>`
+    + `<div class="muted">かかる可能性のある効果を、全体バフ・自バフ・他バフ・弱体に分けて出しています。タップでON/OFF(スキルは撃たずに効果だけ)。ONの効果はロックのダメージ・ダメ計・効果時間中のダメージに掛かります。倍率は効果文から読んだ推定(小アップ${P.BUFF_SIZE['小']}/中${P.BUFF_SIZE['中']}/大${P.BUFF_SIZE['大']}倍、大きさの指定なしは${P.BUFF_SIZE['']}倍)です。長押しメニューから発動した効果もここに出ます</div>`
     + part(0, '自分', 'mine') + part(1, '相手', 'cpu')
     + `<h2>手動で追加</h2><div class="muted">効果文から読めない効果や、作戦カードの効果など。+20 で1.2倍、被ダメージ -30 で0.7倍</div>`
     + `<div class="add"><select id="bfWho">${opts}</select><select id="bfStat">${MANUAL_STATS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>`
@@ -1129,17 +1205,9 @@ function openBuff() {
   inner.innerHTML = buffHtml();
   inner.scrollTop = pos;
   el.style.display = 'flex';
-  const done = () => { buffMsg = null; renderFxPanel(); draw(); showInfo(); openBuff(); };
-  document.getElementById('buffClose').onclick = () => { el.style.display = 'none'; buffMsg = null; };
-  inner.querySelectorAll('[data-bf]').forEach((b) => { b.onclick = () => {
-    const [sd, sl, id] = b.dataset.bf.split(':');
-    const fxId = b.dataset.bf;
-    if (M.fx.some((f) => f.id === fxId)) { M.fx = M.fx.filter((f) => f.id !== fxId); if (M.preview && M.preview.fxId === fxId) M.preview = null; done(); return; }
-    const t = tokenOf(+sd, sl === 'cmd' ? sl : +sl);
-    const n = t ? activateSkill(t, id, true) : 0;
-    const msg = n ? null : { key: `${sd}:${sl}`, text: '効果を付ける相手がいません(当てた敵に付く弱体は、射程内に敵がいるときだけ付きます)' };
-    done(); if (msg) { buffMsg = msg; openBuff(); }
-  }; });
+  const done = () => { renderFxPanel(); draw(); showInfo(); openBuff(); };
+  document.getElementById('buffClose').onclick = () => { el.style.display = 'none'; };
+  inner.querySelectorAll('[data-bk]').forEach((b) => { b.onclick = () => { const x = buffItems[+b.dataset.bk]; if (x) toggleBuff(x.it, x.rcv); done(); }; });
   inner.querySelectorAll('[data-man]').forEach((b) => { b.onclick = () => {
     const f = M.fx.find((x) => x.id === b.dataset.man);
     if (!f) return;
@@ -1152,16 +1220,16 @@ function openBuff() {
   document.getElementById('bfAdd').onclick = () => {
     const [sd, slRaw] = who.value.split(':');
     if (sd === undefined || slRaw === undefined) return;
-    const slot = slRaw === 'structs' ? 'structs' : slRaw === 'cmd' ? 'cmd' : +slRaw, side = +sd;
+    const slot = slRaw === 'structs' ? 'structs' : +slRaw, side = +sd;
     const pct = parseFloat(document.getElementById('bfPct').value), dur = Math.max(1, parseInt(document.getElementById('bfDur').value, 10) || P.DEFAULT_EFFECT_TIME);
     if (!Number.isFinite(pct) || pct === 0) return;
     const mult = Math.max(0.05, 1 + pct / 100), k = stat.value;
     const label = MANUAL_STATS.find((x) => x[0] === k)[1];
-    M.fx.push({ id: 'manual:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), owner: { side, slot }, name: `手動 ${label}${pct > 0 ? '+' : ''}${pct}%`, mode: 'MANUAL', dur, buffs: [{ side, slot, stat: k, mult, dur }], on: true });
+    M.fx.push({ id: 'manual:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), owner: { side, slot }, name: `手動 ${label}${pct > 0 ? '+' : ''}${pct}%`, mode: 'MANUAL', dur, buffs: [{ side, slot, stat: k, mult, dur, cat: 'manual' }], on: true });
     done();
   };
 }
-document.getElementById('buffSheet').addEventListener('pointerdown', (e) => { if (e.target.id === 'buffSheet') { e.currentTarget.style.display = 'none'; buffMsg = null; } });
+document.getElementById('buffSheet').addEventListener('pointerdown', (e) => { if (e.target.id === 'buffSheet') e.currentTarget.style.display = 'none'; });
 
 
 // ================= スキルの発動(ダメージの表示のみ) =================
@@ -1382,8 +1450,9 @@ function activateSkill(t, id, quiet) {
   for (const a of buffActions(def)) {
     const d = a.dur || dur;
     fxDur = Math.max(fxDur || 0, d);
-    if (a.scope === 'structs') { buffs.push({ side: t.side, slot: 'structs', stat: a.stat, mult: a.mult, dur: d }); continue; }
-    for (const x of scopeUnits(a.scope, me, (hits.raw || []).filter((h) => !h.isStruct), laneSt)) buffs.push({ side: x.side, slot: x.tok.slot, stat: a.stat, mult: a.mult, dur: d });
+    const cat = catOf(a);
+    if (a.scope === 'structs') { buffs.push({ side: t.side, slot: 'structs', stat: a.stat, mult: a.mult, dur: d, cat }); continue; }
+    for (const x of scopeUnits(a.scope, me, (hits.raw || []).filter((h) => !h.isStruct), laneSt)) buffs.push({ side: x.side, slot: x.tok.slot, stat: a.stat, mult: a.mult, dur: d, cat });
   }
   const fxId = `${t.side}:${t.slot}:${id}`;
   M.fx = M.fx.filter((f) => f.id !== fxId);
@@ -2145,7 +2214,7 @@ function damageHtml(u) {
   return '<div class="dmg"><div class="dh"><span>1発のダメージ(推定)</span><span>対ユニット</span><span>対拠点</span></div>'
     + rows.map(([l, c, raw, unitOnly]) => `<div><span style="color:${c}">${l}</span><span><b>${rd(raw)}</b>`
       + `${adv ? `<i class="up">${rd(raw * t.adv)}</i>` : ''}${weak ? `<i class="dn">${rd(raw * t.dis)}</i>` : ''}</span><span><b>${unitOnly ? '-' : rd(raw * sm)}</b></span></div>`).join('')
-    + `<div class="dn2">${adv ? `<i class="up">黄</i>=対${adv}(有利) ` : ''}${weak ? `<i class="dn">灰</i>=対${weak}(不利) ` : ''}${u.ptype === '制圧' ? '制圧は拠点に有利 ' : ''}拠点は防衛ユニットが守っていると約3割</div></div>`;
+    + `<div class="dn2">${adv ? `<i class="up">黄</i>=対${adv}(有利) ` : ''}${weak ? `<i class="dn">灰</i>=対${weak}(不利) ` : ''}${u.ptype === '制圧' ? '制圧は拠点に有利 ' : ''}拠点は防衛ユニットが守っていると${P.DEFENDED_STRUCT}倍</div></div>`;
 }
 
 function rangesHtml(u) {

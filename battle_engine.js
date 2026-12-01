@@ -44,15 +44,16 @@
     // 半数が戦艦撃破・半数が時間切れになる
     DAMAGE_PER_ATK: 0.18,     // ユニットの攻撃力はMS+PLの合算(近距離1300前後もある)
     CRIT_RATE: 0.1,           // 仮
-    CRIT_MULT: 1.5,           // wiki「約1.5倍」
+    CRIT_MULT: 2.0,           // プレイヤーのまとめ(おもちゃズ 2022)。以前は wiki「約1.5倍」
     SP_DAMAGE_PER_POWER: 0.06, // 威力3700で約220(仮)
     SP_AREA_RADIUS: 0.12,     // 仮
 
-    TYPE_ADV: 1.5,            // 有利(殲滅→防衛、防衛→制圧)(仮)
-    TYPE_DISADV: 0.75,        // 不利(仮)
+    // 下の4つはプレイヤーのまとめ(おもちゃズ 2022、出どころは個人の検証ツイート)。2026-12-01 に反映
+    TYPE_ADV: 2.0,            // 有利(殲滅→防衛、防衛→制圧)
+    TYPE_DISADV: 0.7,         // 不利(防衛→殲滅。制圧→防衛も同じとみなす)
     STRUCT_DAMAGE: 0.25,      // ユニット→拠点/戦艦の基本倍率(仮)
-    SUPPRESS_STRUCT: 1.5,     // 制圧→拠点/戦艦(相性表で有利)(仮)
-    DEFENDED_STRUCT: 0.3,     // 防衛中の拠点/戦艦への被ダメージ(wikiは0.2倍)
+    SUPPRESS_STRUCT: 1.3,     // 制圧→拠点/戦艦(相性表で有利)
+    DEFENDED_STRUCT: 0.2,     // 防衛中の拠点/戦艦への被ダメージ(1/5)
     DEFEND_RADIUS: 0.15,      // この距離に防衛ユニットがいれば「防衛中」
 
     AGGRO_RADIUS: 0.35,       // 殲滅が敵ユニットに反応する距離(仮)
@@ -64,10 +65,10 @@
     BUFF_DURATION: 15,        // 効果時間が読めないアビリティの既定(仮)
     PERIODIC_ABILITY: 10,     // 「一定時間経過毎に」の間隔(仮)
 
-    TERRAIN_MULT: { S: 1.15, A: 1.05, B: 1.0, C: 0.9, D: 0.8 }, // logic/constants.py と同じ仮値
+    TERRAIN_MULT: { S: 1.1, A: 1.05, B: 1.0, C: 0.95, D: 0.8 }, // プレイヤーのまとめ(note 2024)。D は不明のまま
 
-    // 効果文の「小/中/大」などの強さ(すべて仮)
-    BUFF_SIZE: { '小': 1.1, '中': 1.2, '大': 1.3, '': 1.15 },
+    // 効果文の「小/中/大」などの強さ。小1.1/中1.2/大1.45、大きさの書いていない「アップする」は中と同じ(note 2024・知恵袋 2024。カードによって違うものがあるとも)
+    BUFF_SIZE: { '小': 1.1, '中': 1.2, '大': 1.45, '': 1.2 },
     GUARD_SIZE: { '少し': 0.85, '': 0.75, '大きく': 0.55, 'かなり': 0.5 },
     HEAL_FRAC: { '小': 0.1, '中': 0.2, '大': 0.35, '': 0.2 },
     DEFAULT_EFFECT_TIME: 15,  // 「一定時間」(仮)
@@ -147,7 +148,19 @@
   const STAT_WORDS = {
     '機動力': ['mobility'], '遠距離攻撃力': ['ranged'], '近距離攻撃力': ['melee'],
     '遠/近攻撃力': ['ranged', 'melee'], 'SP威力': ['sp'],
+    // 効果文の表記ゆれ
+    '遠攻撃力': ['ranged'], '近攻撃力': ['melee'], '遠/近': ['ranged', 'melee'], '戦術技威力': ['sp'], '攻撃力': ['ranged', 'melee'],
   };
+  // 効果の直前の「自身の」「出撃中の全敵ユニットの」などから効果の相手を決める(無ければ文全体の相手)
+  function scopeBefore(pre, scope) {
+    if (/自身の?$/.test(pre)) return 'self';
+    if (/全(ての)?敵(ユニット)?の$/.test(pre)) return 'enemies';
+    if (/全(ての)?味方(ユニット)?の$/.test(pre)) return 'allies';
+    if (/敵(ユニット)?の$/.test(pre)) return scope === 'enemies' ? 'enemies' : 'hit';
+    return scope;
+  }
+  // 被ダメージを上げる弱体(「被ダメージを少しアップ」など)。GUARD_SIZE と同じ大きさで逆向き
+  const VULN_SIZE = { '少し': 1.15, '': 1.25, '大きく': 1.45, 'かなり': 1.5 };
 
   function scopeOf(s) {
     let m;
@@ -167,7 +180,8 @@
    * 戻り値: { actions, maxTimes, period }
    */
   function parseEffects(text) {
-    const t = String(text || '').replace(/\s+/g, '').replace(/／/g, '/').replace(/[【［]/g, '[').replace(/[】］]/g, ']');
+    const t = String(text || '').replace(/\s+/g, '').replace(/／/g, '/').replace(/[【［]/g, '[').replace(/[】］]/g, ']')
+      .replace(/「遠」「近攻撃力」/g, '[遠/近攻撃力]').replace(/(^|[^[「/])(遠\/近攻撃力|遠距離攻撃力|近距離攻撃力)(?=を|が|アップ|ダウン)/g, '$1[$2]').replace(/「((?:遠距離|近距離|遠\/近)?攻撃力|機動力|SP威力|戦術技威力)」/g, '[$1]'); // 「遠距離攻撃力」のようにかぎ括弧で書いたもの
     const res = { actions: [], maxTimes: null, period: null };
     let m;
     if ((m = t.match(/最大(\d+)回/))) res.maxTimes = +m[1];
@@ -177,17 +191,29 @@
       const dm = s.match(/(\d+)秒間/);
       const dur = dm ? +dm[1] : /一定時間/.test(s) ? P.DEFAULT_EFFECT_TIME : null;
       const scope = scopeOf(s);
-      for (const c of s.matchAll(/((?:\[[^\]]+\])+)を?(小|中|大)?(アップ|ダウン)/g)) {
+      // [能力]を(小/中/大)アップ/ダウン。「[遠/近攻撃力]、攻撃頻度を大ダウン」「[遠/近攻撃力][SP威力]がアップ」も読む
+      for (const c of s.matchAll(/((?:\[[^\]]+\])+)(?:、[^、。\[を]{1,8})?[をが]?(小|中|大)?(アップ|ダウン)/g)) {
         let mult = P.BUFF_SIZE[c[2] || ''];
-        let sc = scope;
-        if (c[3] === 'ダウン') { mult = 1 / mult; if (sc === 'self') sc = 'hit'; }
+        // 直前に「自身の」「敵ユニットの」などがあれば、文全体より優先して効果の相手にする
+        const pre = s.slice(Math.max(0, c.index - 10), c.index);
+        let sc = scopeBefore(pre, scope);
+        if (c[3] === 'ダウン') { mult = 1 / mult; if (sc === 'self' && !/自身の?$/.test(pre)) sc = 'hit'; }
+        // 相手の能力を上げる効果は無いので、敵が相手になった「アップ」は自分の効果として読む(「対象の敵を中心に…自身の…を中アップ」など)
+        else if (sc === 'hit' || sc === 'target' || sc === 'enemies') sc = 'self';
         for (const b of c[1].matchAll(/\[([^\]]+)\]/g)) {
           for (const stat of STAT_WORDS[b[1]] || []) res.actions.push({ type: 'buff', scope: sc, stat, mult, dur });
         }
       }
-      if ((m = s.match(/(?:受ける|被)ダメージを?(少し|大きく|かなり)?軽減/))) {
+      if ((m = s.match(/被ダメージを?(少し|大きく|かなり)?(?:上昇|アップ)/))) {
+        const sc = scopeBefore(s.slice(Math.max(0, m.index - 10), m.index), scope);
+        res.actions.push({ type: 'buff', scope: sc === 'self' ? 'hit' : sc, stat: 'guard', mult: VULN_SIZE[m[1] || ''], dur });
+      }
+      if ((m = s.match(/(?:受ける|被)?ダメージを?(少し|大きく|かなり)?軽減/))) {
         const structs = /拠点及び戦艦|拠点\/戦艦の被/.test(s);
-        res.actions.push({ type: 'buff', scope: structs ? 'structs' : scope, stat: 'guard', mult: P.GUARD_SIZE[m[1] || ''], dur });
+        let sc = scopeBefore(s.slice(Math.max(0, m.index - 10), m.index), scope);
+        // 相手の被ダメージを軽減する効果は無いので、敵が相手になった「軽減」は味方/自分の効果として読む
+        if (sc === 'hit' || sc === 'target' || sc === 'enemies') sc = /全味方|全ての味方/.test(s) ? 'allies' : 'self';
+        res.actions.push({ type: 'buff', scope: structs ? 'structs' : sc, stat: 'guard', mult: P.GUARD_SIZE[m[1] || ''], dur });
       }
       if ((m = s.match(/敵戦艦\/拠点へのダメージを(小|中|大)?アップ/))) res.actions.push({ type: 'buff', scope: 'self', stat: 'struct', mult: P.BUFF_SIZE[m[1] || ''], dur });
       if ((m = s.match(/HPを(小|中|大)?回復/))) res.actions.push({ type: 'heal', scope: scope === 'hit' ? 'self' : scope, frac: P.HEAL_FRAC[m[1] || ''] });
