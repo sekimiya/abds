@@ -207,15 +207,19 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
 html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 select, textarea, input { font-size: 16px; }
 /* ---------- PC(広い画面): 左にデッキと地形、中央に戦場、右に詳細を常に出す ---------- */
-body.desk #app { padding: 0 372px 0 340px; }
+body.desk #app { padding: 0 240px 0 340px; }
 body.desk #top, body.desk .tray, body.desk .tray-label { max-width: 680px; }
 body.desk #deckBtn, body.desk #deckClose { display: none; }
 body.desk #deckSheet { display: block !important; position: fixed; inset: 0 auto 0 0; width: 340px; background: none; z-index: 5; }
 body.desk #deckSheet .inner { height: 100%; max-height: none; border-radius: 0; border-width: 0 1px 0 0; padding-top: 14px; }
-body.desk #info { display: block !important; left: auto !important; right: 0 !important; top: 0 !important; height: 100% !important; width: 372px !important;
+body.desk #info { display: block !important; left: auto !important; right: 0 !important; top: 0 !important; height: 100% !important; width: 240px !important;
   border-radius: 0; border-width: 0 0 0 2px; border-style: solid; background: var(--bg); text-shadow: none; padding: 12px 14px 16px; font-size: 12px; }
 body.desk #info .infotop { top: -12px; margin: -12px -14px 6px; padding: 10px 14px 6px; background: var(--bg); }
-body.desk #info .cardwrap { max-width: 168px; margin-left: auto; margin-right: auto; }
+body.desk #info .cardwrap { max-width: none; margin-left: 0; margin-right: 0; }
+/* 右の欄はカードの幅まで詰める(240px)。文字と表は少し小さくする */
+body.desk #info { font-size: 11px; padding-left: 10px !important; padding-right: 10px !important; }
+body.desk #info .dmg { font-size: 9.5px; }
+body.desk #info .dmg b { font-size: 10px; }
 /* PCの左右の欄は行間と余白を詰めて、スクロールが出にくいようにする */
 body.desk #deckSheet .inner { padding: 8px 12px 10px; font-size: 12px; }
 body.desk #deckSheet .note { font-size: 11px; line-height: 1.4; }
@@ -234,7 +238,7 @@ body.desk .pv img { width: 24px; height: 24px; }
 body.desk .pv .st { font-size: 9.5px; }
 body.desk #howtoBtn2 { margin-top: 6px !important; padding: 4px; }
 body.desk #info { line-height: 1.35; font-size: 11.5px; padding: 8px 12px 12px; }
-body.desk #info .infotop { top: -8px; margin: -8px -12px 4px; padding: 6px 12px 4px; }
+body.desk #info .infotop { top: -8px; margin: -8px -10px 4px; padding: 6px 10px 4px; }
 body.desk #info .sec { margin-top: 2px; }
 body.desk #info .sec > span:first-child { font-size: 10.5px; }
 body.desk #info .head { margin-top: 2px; }
