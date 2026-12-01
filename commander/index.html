@@ -3015,7 +3015,8 @@ const DeckManager = {
   },
 
   _updateHash() {
-    const hasCards = AppState.deck.some(n => n) || AppState.tacticsMain || AppState.tacticsSub;
+    // コマンダーだけ選んだ状態もURL・共有に載せる
+    const hasCards = AppState.deck.some(n => n) || AppState.cmdCard || AppState.tacticsMain || AppState.tacticsSub;
     if (hasCards) {
       location.hash = this.generateCode();
     } else {
@@ -3024,7 +3025,7 @@ const DeckManager = {
   },
 
   async copyCode() {
-    if (!AppState.deck.some(n => n) && !AppState.tacticsMain && !AppState.tacticsSub) {
+    if (!AppState.deck.some(n => n) && !AppState.cmdCard && !AppState.tacticsMain && !AppState.tacticsSub) {
       Toast.show('デッキにカードがありません', 'error'); return;
     }
     const code = this.generateCode();
@@ -3052,12 +3053,12 @@ const DeckManager = {
     }
   },
   tweetDeck() {
-    if (!AppState.deck.some(n => n)) { Toast.show('デッキにカードがありません', 'error'); return; }
+    if (!AppState.deck.some(n => n) && !AppState.cmdCard) { Toast.show('デッキにカードがありません', 'error'); return; }
     closeHeaderMenu();
     const code = this.generateCode();
     const base = location.origin + location.pathname.replace(/[^/]*$/, '') + 'index.html';
     const name = document.getElementById('deckNameInput')?.value.trim() || 'マイデッキ';
-    const text = name + ' のデッキレシピ #アーセナルベース #ABDS';
+    const text = name + ' のデッキレシピ #アーセナルコマンダー #ACDS';
     const fallbackUrl = base + '?d=' + code;
     const win = window.open('about:blank', '_blank');
     ShortUrl.create(code).then(sc => {
@@ -7091,9 +7092,9 @@ window.addEventListener('hashchange', async () => {
 const TradeMaker = {
   KEY: 'acds_trade',
   MAX: 15,
-  // 背景色プリセット。既定はアーセナルベースのブランド緑(#68efbd)。
+  // 背景色プリセット。既定はサイトのテーマ色の緑(#68efbd)。
   BGS: {
-    green: { label: 'AB緑',   bg: '#68efbd', ink: '#0b2a21', sub: '#2c6e5b', line: 'rgba(11,42,33,0.22)' },
+    green: { label: '緑',     bg: '#68efbd', ink: '#0b2a21', sub: '#2c6e5b', line: 'rgba(11,42,33,0.22)' },
     black: { label: '黒',     bg: '#101010', ink: '#f2f2f2', sub: '#9a9a9a', line: 'rgba(255,255,255,0.18)' },
     white: { label: '白',     bg: '#ffffff', ink: '#1a1a1a', sub: '#6a6a6a', line: 'rgba(0,0,0,0.15)' },
     gray:  { label: 'グレー', bg: '#4c5155', ink: '#ffffff', sub: '#d5dade', line: 'rgba(255,255,255,0.22)' }
@@ -7352,7 +7353,7 @@ const TradeMaker = {
     ctx.font = `500 16px ${FONT}`;
     ctx.fillStyle = th.sub;
     ctx.textAlign = 'right';
-    ctx.fillText('ガンダムアーセナルベース', W - PAD, PAD + 40);
+    ctx.fillText('ガンダムアーセナルコマンダー', W - PAD, PAD + 40);
     ctx.textAlign = 'left';
     ctx.fillStyle = th.line;
     ctx.fillRect(PAD, HEAD_H - 20, W - PAD * 2, 2);
@@ -7444,7 +7445,7 @@ const TradeMaker = {
     ctx.fillRect(PAD, H - FOOT_H + 6, W - PAD * 2, 2);
     ctx.fillStyle = th.sub;
     ctx.font = `500 14px ${FONT}`;
-    ctx.fillText('ABDS - ARSENAL BASE DECK SIMULATOR', PAD, H - 16);
+    ctx.fillText('ACDS - ARSENAL COMMANDER DECK SIMULATOR', PAD, H - 16);
 
     return canvas;
   },
