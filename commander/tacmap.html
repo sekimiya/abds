@@ -64,6 +64,8 @@ textarea { height: 54px; resize: vertical; -webkit-user-select: text; user-selec
 #mid { flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: center; padding: 2px 8px; }
 #fieldWrap { position: relative; }
 canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-touch-callout: none; }
+#showAllBtn { position: absolute; left: 6px; bottom: 24px; z-index: 6; display: none; font-size: 12px; padding: 5px 14px;
+  background: var(--s0); color: #04140e; border: none; font-weight: 700; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
 #zoomBtns { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 4px; z-index: 4; }
 #zoomBtns button { font-size: 11px; padding: 5px 9px; background: rgba(20,28,38,.85); }
 #zoomBtns button[data-z="all"] { display: none; }
@@ -150,7 +152,7 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
   <div class="tray s1" id="tray1"></div>
   <div class="tray-label"><span class="s2"><b>右の相手</b> <span id="nm2"></span></span><span class="pt" id="pt2"></span></div>
   <div class="tray s2" id="tray2"></div>
-  <div id="mid"><div id="fieldWrap"><canvas id="field"></canvas><div id="provisional"></div><div id="zoomBtns"><button data-z="all">全体</button><button data-z="left">左拡大</button><button data-z="right">右拡大</button></div><div id="fxPanel"></div></div></div>
+  <div id="mid"><div id="fieldWrap"><canvas id="field"></canvas><div id="provisional"></div><div id="zoomBtns"><button data-z="all">全体</button><button data-z="left">左拡大</button><button data-z="right">右拡大</button></div><div id="fxPanel"></div><button id="showAllBtn" type="button">表示を戻す</button></div></div>
   <div class="tray-label"><span class="s0"><b>自分</b> <span id="nm0"></span></span><span class="pt" id="pt0"></span></div>
   <div class="tray s0" id="tray0"></div>
 </div>
@@ -620,7 +622,7 @@ function drawToken(t) {
     ctx.fillStyle = 'rgba(0,0,0,.85)'; ctx.beginPath(); ctx.arc(x + r * 0.8, y - r * 0.8, 7.5, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = tgtCol; ctx.lineWidth = 1.2; ctx.stroke(); ctx.fillStyle = tgtCol; ctx.fillText(lbl, x + r * 0.8, y - r * 0.8 + 0.5);
   }
-  if (!t.dragging) {
+  if (!t.dragging && !M.hideAll) {
     const name = u.msName.length > 8 ? u.msName.slice(0, 7) + '…' : u.msName;
     ctx.font = 'bold 9px sans-serif'; ctx.textBaseline = 'top'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.85)';
     ctx.strokeText(name, x, y + r + 4); ctx.fillStyle = '#fff'; ctx.fillText(name, x, y + r + 4);
@@ -773,11 +775,13 @@ function draw() {
   }
   M.locks = computeLocks();
   M.dmgLabels = [];
-  for (const t of M.tokens) drawReach(t);
-  if (M.showLock) { for (const lk of M.locks) drawGuard(lk); for (const lk of M.locks) drawLock(lk); }
-  drawPreview();
+  // 「表示を一時的に隠す」中は、射程・ロック・ダメージ・名前などを出さず、戦場とユニットのアイコンだけにする
+  const clean = M.hideAll;
+  if (!clean) for (const t of M.tokens) drawReach(t);
+  if (M.showLock && !clean) { for (const lk of M.locks) drawGuard(lk); for (const lk of M.locks) drawLock(lk); }
+  if (!clean) drawPreview();
   for (const t of M.tokens) drawToken(t);
-  placeDamageLabels();
+  if (!clean) placeDamageLabels();
   M.tokens = saved;
 }
 
@@ -936,11 +940,19 @@ function openBaseMenu(s, x, y) {
   el.querySelector('[data-x]').onclick = closeMenus;
 }
 
+// 表示を一時的に隠す: 戦場の上に「表示を戻す」ボタンを出す(保存はしない。開き直すと元に戻る)
+function setHideAll(on) {
+  M.hideAll = on;
+  if (on) { M.sel = null; hideInfo(); document.getElementById('fxPanel').style.display = 'none'; } else renderFx();
+  document.getElementById('showAllBtn').style.display = on ? 'block' : 'none';
+  draw();
+}
+
 // ================= 発動メニュー(ダメージの表示のみ) =================
 function openUnitMenu(t, x, y) {
   const u = unitOf(t.side, t.slot);
   if (!u) return;
-  const items = [['info', '詳細を見る', '#8b9bb0'], ['normal', '通常攻撃', '#ffffff']];
+  const items = [['info', '詳細を見る', '#8b9bb0'], ['hideall', M.hideAll ? '表示を戻す' : '表示を一時的に隠す(アイコンだけ)', '#68efbd'], ['normal', '通常攻撃', '#ffffff']];
   if (u.sp) items.push(['SP', `戦術技「${u.sp.name}」`, MODE_COL.SP]);
   if (u.ability) items.push(['AB', `MSアビリティ「${u.ability.name}」`, MODE_COL.AB]);
   const el = document.getElementById('unitMenu');
@@ -951,6 +963,7 @@ function openUnitMenu(t, x, y) {
   el.querySelectorAll('button').forEach((b) => { b.onclick = () => {
     const a = b.dataset.a; closeMenus();
     if (a === 'info') { M.sel = { side: t.side, slot: t.slot }; refreshTrays(); draw(); showInfo(); return; }
+    if (a === 'hideall') { setHideAll(!M.hideAll); return; }
     if (a.startsWith('tg:')) { const f = M.fx.find((x) => x.id === a.slice(3)); if (f) f.on = f.on === false; save(); renderFx(); draw(); showInfo(); return; }
     if (a === 'clearfx') { M.fx = M.fx.filter((f) => !mine.includes(f)); save(); renderFx(); draw(); showInfo(); return; }
     if (a !== 'x') activate(t, a);
@@ -1242,6 +1255,7 @@ for (let s = 0; s < 3; s++) {
 }
 document.getElementById('deckBtn').onclick = openSheet;
 document.getElementById('calcBtn').onclick = openCalc;
+document.getElementById('showAllBtn').onclick = () => setHideAll(false);
 // 左拡大/右拡大: もう一度押すと全体に戻る
 document.querySelectorAll('#zoomBtns button').forEach((b) => { b.onclick = () => setZoom(b.dataset.z === 'all' || (M.zoom === b.dataset.z && !view.pinched) ? 'all' : b.dataset.z); });
 document.getElementById('lockBtn').onclick = (e) => { M.showLock = !M.showLock; e.target.classList.toggle('on', M.showLock); save(); draw(); };
