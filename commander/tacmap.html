@@ -159,6 +159,7 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
     <li>制圧は攻め先への拠点を占拠しに向かい、自分の拠点なら相手の戦艦を狙います。殲滅とコマンダーは近くの敵ユニットを優先。防衛は自分の戦艦か拠点を守ります。</li>
     <li><b>拠点をタップ</b>すると、占拠した陣営(中立/隣の陣営)を選べます。戦艦は左右にドラッグで耐久(推定)を増減。戦艦へのダメージはそのまま勝利ポイントです。手札の上の pt もドラッグで増減できます。</li>
     <li>戦場の左下の<b>左拡大</b>で自分と左の相手の側、右下の<b>右拡大</b>で右の相手の側を大きく表示します。拡大中は何もない所をドラッグで表示を動かせます。もう一度押すか「全体」で戻ります。</li>
+    <li>防衛のユニットからは、守っている戦艦/拠点へ<b>緑の点線の矢印</b>と守る範囲の円が出ます。円に敵が入るとその敵にロックし直します。守る対象は詳細の「守る対象」で選べます(占拠した拠点も選べます)。</li>
     <li>誘導(ターゲットを自身に向ける)などのスキルを発動するとロック先が選び直されます。発動した効果は「発動中 ON/OFF」で切り替えられます。</li>
     <li>ダメージや射程はすべて<b>推定</b>です(カードに射程の数値が無いため、遠距離/近距離と戦術技の形から仮の値を置いています)。色一致ボーナスは値が非公開なので、既定は x1.0 で「デッキ」の中で変えられます。</li>
   </ul>
@@ -377,6 +378,12 @@ function aimOf(t) {
 }
 const aimSide = (t) => ENEMIES[t.side][aimOf(t)];
 const AGGRO = 0.2, DEFEND_LEASH = 0.18, TAUNT_RADIUS = 0.2;
+// 防衛が守る対象: 自分の戦艦か、自分が占拠している拠点。詳細で選んだもの(t.guard)が無ければ一番近いもの
+const guardables = (side) => STRUCTS.filter((s) => (s.kind === 'ship' ? s.side === side : ownerOf(s.base) === side));
+function guardOf(t) {
+  const list = guardables(t.side);
+  return list.find((s) => s.key === t.guard) || list.sort((a, b) => dist(a, t) - dist(b, t))[0] || null;
+}
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // 発動中(ON)の効果。stat: atk / speed / guard / sp / taunt(誘導) / stealth(隠密)
@@ -413,11 +420,12 @@ function computeLocks() {
       const taunter = pool.filter((o) => hasFx(o.side, o.slot, 'taunt') && dist(o, t) <= TAUNT_RADIUS).sort((a, b) => dist(a, t) - dist(b, t))[0];
       if (taunter) target = { tok: taunter, u: unitOf(taunter.side, taunter.slot), taunt: true };
     }
+    const guard = type === '防衛' ? guardOf(t) : null;
     if (!target && type === '防衛') {
-      const own = STRUCTS.filter((s) => (s.kind === 'ship' ? s.side === t.side : ownerOf(s.base) === t.side)).sort((a, b) => dist(a, t) - dist(b, t))[0];
-      const th = own ? live.filter((o) => o.side !== t.side && visible(o) && dist(o, own) <= DEFEND_LEASH).sort((a, b) => dist(a, t) - dist(b, t)) : [];
+      // 守っている戦艦/拠点の範囲(DEFEND_LEASH)に入った敵を、近い順に狙う。範囲に入る・出るたびに選び直す
+      const th = guard ? live.filter((o) => o.side !== t.side && visible(o) && dist(o, guard) <= DEFEND_LEASH).sort((a, b) => dist(a, t) - dist(b, t)) : [];
       if (th[0]) target = { tok: th[0], u: unitOf(th[0].side, th[0].slot) };
-      if (!target) { out.push({ from: t, u, target: null, guard: own }); continue; }
+      if (!target) { out.push({ from: t, u, target: null, guard }); continue; }
     }
     if (!target && (cmd || type === '殲滅')) {
       const near = live.filter((o) => o.side === es && visible(o) && dist(o, t) <= AGGRO).sort((a, b) => dist(a, t) - dist(b, t))[0];
@@ -433,7 +441,7 @@ function computeLocks() {
     const d = Math.max(0, dist(t, target.tok) - r);
     const per = perHit(t, u, target);
     const hp = target.struct ? (target.s.kind === 'ship' ? structHp(target.s) : null) : target.u.stats ? target.u.stats.hp : null;
-    out.push({ from: t, u, target, per, hp, inRange: d <= u.reach, dist: d, hits: hp && per ? Math.ceil(hp / per) : null,
+    out.push({ from: t, u, target, guard, per, hp, inRange: d <= u.reach, dist: d, hits: hp && per ? Math.ceil(hp / per) : null,
       label: target.struct ? (target.s.kind === 'ship' ? SIDE_NAME[target.s.side] + 'の戦艦' : target.s.label) : target.u.msName,
       adv: target.struct || cmd || target.tok.slot === 'cmd' ? 1 : T.typeMult(u.ptype, target.u.ptype) });
   }
@@ -577,6 +585,30 @@ function drawReach(t) {
   ctx.restore();
 }
 
+// 防衛: 守っている戦艦/拠点へ緑の点線の矢印と、守る範囲の円(この中に敵が入るとロックする)
+function drawGuard(lk) {
+  const g = lk.guard, f = lk.from;
+  if (!g) return;
+  const rel = !M.sel || (M.sel.side === f.side && M.sel.slot === f.slot);
+  ctx.save();
+  ctx.globalAlpha = rel ? 0.9 : 0.3;
+  ctx.strokeStyle = '#3ddc84'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 4]);
+  ctx.beginPath(); ctx.arc(X(g.x), X(g.y), X(DEFEND_LEASH), 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(61,220,132,0.05)'; ctx.fill();
+  const x0 = X(f.x), y0 = X(f.y), x1 = X(g.x), y1 = X(g.y);
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  const r0 = tokenR() + 4, r1 = X(STRUCT_R[g.kind]) * 1.3 + 4;
+  if (len > r0 + r1) {
+    const ux = (x1 - x0) / len, uy = (y1 - y0) / len;
+    const sx = x0 + ux * r0, sy = y0 + uy * r0, ex = x1 - ux * r1, ey = y1 - uy * r1;
+    ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#3ddc84';
+    ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - ux * 8 - uy * 4.5, ey - uy * 8 + ux * 4.5); ctx.lineTo(ex - ux * 8 + uy * 4.5, ey - uy * 8 - ux * 4.5); ctx.closePath(); ctx.fill();
+    if (rel && !lk.target) M.dmgLabels.push({ sx, sy, ex, ey, ux, uy, txt: '守', col: '#3ddc84', side: f.side });
+  }
+  ctx.restore();
+}
 function drawLock(lk) {
   const f = lk.from, tg = lk.target;
   if (!tg) return;
@@ -686,7 +718,7 @@ function draw() {
   M.locks = computeLocks();
   M.dmgLabels = [];
   for (const t of M.tokens) drawReach(t);
-  if (M.showLock) for (const lk of M.locks) drawLock(lk);
+  if (M.showLock) { for (const lk of M.locks) drawGuard(lk); for (const lk of M.locks) drawLock(lk); }
   drawPreview();
   for (const t of M.tokens) drawToken(t);
   placeDamageLabels();
@@ -759,6 +791,7 @@ function dragEnd(ev) {
       const tok = { side: d.side, slot: d.slot, x: +pos.x.toFixed(4), y: +pos.y.toFixed(4) };
       // 攻め先は、手動で切り替えていて大きく動かしていなければ保つ
       if (prev && (prev.aim === 0 || prev.aim === 1) && dist(prev, tok) < 0.15) tok.aim = prev.aim;
+      if (prev && prev.guard) tok.guard = prev.guard; // 守る対象は動かしても保つ(実機も移動指示で変える)
       M.tokens.push(tok);
     } else if (isSel(d.side, d.slot)) M.sel = null;
     if (M.preview && M.preview.side === d.side && M.preview.slot === d.slot) M.preview = null;
@@ -970,6 +1003,11 @@ function showInfo() {
       const [a, b] = ENEMIES[side];
       parts.push(sec('攻め先', `<span class="seg"><button data-aim="0" class="${aimOf(t) === 0 ? 'on' : ''}">${SIDE_NAME[a] === '自分' ? '自分' : SIDE_NAME[a]}</button><button data-aim="1" class="${aimOf(t) === 1 ? 'on' : ''}">${SIDE_NAME[b]}</button></span> <span class="muted">ロックはこの陣営にだけ向きます</span>`));
     }
+    if (slot !== 'cmd' && u.ptype === '防衛') {
+      const g = guardOf(t), list = guardables(side);
+      parts.push(sec('守る対象', `<span class="seg">${list.map((s) => `<button data-guard="${s.key}" class="${g && g.key === s.key ? 'on' : ''}">${s.kind === 'ship' ? '戦艦' : esc(s.label.replace('の拠点', ''))}</button>`).join('')}</span>`
+        + ` <span class="muted">${list.length > 1 ? '占拠している拠点も守れます。' : '拠点を占拠すると守る対象に選べます。'}緑の円に敵が入るとロックします</span>`));
+    }
     const mine = M.locks.find((lk) => lk.from.side === side && lk.from.slot === slot);
     const by = M.locks.filter((lk) => lk.target && !lk.target.struct && lk.target.tok.side === side && lk.target.tok.slot === slot);
     const lockTxt = !mine || !mine.target ? `待機(${mine && mine.guard ? esc(mine.guard.kind === 'ship' ? '自分の戦艦' : mine.guard.label) + 'を守っている。' : ''}近づいた敵がいない)`
@@ -990,6 +1028,7 @@ function showInfo() {
   el.style.left = (onRight ? r.right - w : r.left) + 'px';
   el.style.display = 'block';
   el.querySelectorAll('[data-aim]').forEach((b) => { b.onclick = () => { t.aim = +b.dataset.aim; save(); draw(); showInfo(); }; });
+  el.querySelectorAll('[data-guard]').forEach((b) => { b.onclick = () => { t.guard = b.dataset.guard; save(); draw(); showInfo(); }; });
 }
 function dmgHtml(u) {
   const raw = u.stats.atk * P.DAMAGE_PER_ATK;
@@ -1000,7 +1039,7 @@ function dmgHtml(u) {
   const sm = T.structMult(u.ptype, false);
   return '<div class="dmg"><div class="dh"><span>1発(推定)</span><span>対ユニット</span><span>対拠点/戦艦</span></div>'
     + rows.map(([l, c, v, uo]) => `<div><span style="color:${c}">${l}</span><span><b>${rd(v)}</b>${adv ? `<i class="up">${rd(v * P.TYPE_ADV)}</i>` : ''}${weak ? `<i class="dn">${rd(v * P.TYPE_DISADV)}</i>` : ''}</span><span><b>${uo ? '-' : rd(v * sm)}</b></span></div>`).join('')
-    + `<div class="dh">${adv ? `<i class="up">黄</i>=対${adv} ` : ''}${weak ? `<i class="dn">灰</i>=対${weak} ` : ''}戦艦へのダメージ=勝利ポイント</div></div>`;
+    + `<div class="dh" style="display:block">${adv ? `<i class="up">黄</i>=対${adv} ` : ''}${weak ? `<i class="dn">灰</i>=対${weak} ` : ''}戦艦へのダメージ=勝利ポイント</div></div>`;
 }
 
 // ================= デッキ設定 =================
