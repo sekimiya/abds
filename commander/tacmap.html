@@ -64,7 +64,11 @@ textarea { height: 54px; resize: vertical; -webkit-user-select: text; user-selec
 #mid { flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: center; padding: 2px 8px; }
 #fieldWrap { position: relative; }
 canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-touch-callout: none; }
-#provisional { position: absolute; left: 6px; bottom: 4px; font-size: 9px; color: rgba(255,255,255,.45); pointer-events: none; }
+#zoomBtns { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; justify-content: space-between; pointer-events: none; z-index: 4; }
+#zoomBtns button { pointer-events: auto; font-size: 11px; padding: 5px 9px; background: rgba(20,28,38,.85); }
+#zoomBtns button[data-z="all"] { visibility: hidden; position: absolute; left: 50%; transform: translateX(-50%); }
+#zoomBtns.zoomed button[data-z="all"] { visibility: visible; }
+#provisional { position: absolute; left: 6px; bottom: 36px; font-size: 9px; color: rgba(255,255,255,.45); pointer-events: none; }
 #ghost { position: fixed; z-index: 40; width: 52px; height: 52px; border-radius: 50%; pointer-events: none; display: none;
   background: #000 center 22% / cover no-repeat; border: 3px solid var(--gold); transform: translate(-50%, -50%); box-shadow: 0 0 12px rgba(0,0,0,.6); }
 #ghost.remove { border-color: var(--s1); opacity: .75; }
@@ -75,7 +79,7 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
 .menu button { font-size: 13px; padding: 8px 10px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .menu button.danger { border-color: var(--s1); color: #ff8a9b; }
 
-#fxPanel { position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 5; display: none; max-height: 32%; overflow-y: auto;
+#fxPanel { position: absolute; left: 6px; right: 6px; bottom: 40px; z-index: 5; display: none; max-height: 32%; overflow-y: auto;
   padding: 5px 7px; font-size: 10.5px; line-height: 1.45; background: rgba(8,12,18,.9); border: 1px solid #2b3a4a; border-radius: 8px; }
 #fxPanel .x { float: right; padding: 2px 8px; font-size: 11px; }
 #fxPanel .dmgv { color: var(--gold); }
@@ -135,7 +139,7 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
   <div class="tray s1" id="tray1"></div>
   <div class="tray-label"><span class="s2"><b>右の相手</b> <span id="nm2"></span></span><span class="pt" id="pt2"></span></div>
   <div class="tray s2" id="tray2"></div>
-  <div id="mid"><div id="fieldWrap"><canvas id="field"></canvas><div id="provisional"></div><div id="fxPanel"></div></div></div>
+  <div id="mid"><div id="fieldWrap"><canvas id="field"></canvas><div id="provisional"></div><div id="zoomBtns"><button data-z="left">左拡大</button><button data-z="all">全体</button><button data-z="right">右拡大</button></div><div id="fxPanel"></div></div></div>
   <div class="tray-label"><span class="s0"><b>自分</b> <span id="nm0"></span></span><span class="pt" id="pt0"></span></div>
   <div class="tray s0" id="tray0"></div>
 </div>
@@ -154,6 +158,7 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
     <li>殲滅/制圧のユニットとコマンダーには<b>攻め先</b>(左の相手/右の相手)があります。自陣の中央の点線より左に置くと左、右に置くと右(実機と同じ)。詳細で切り替えられます。</li>
     <li>制圧は攻め先への拠点を占拠しに向かい、自分の拠点なら相手の戦艦を狙います。殲滅とコマンダーは近くの敵ユニットを優先。防衛は自分の戦艦か拠点を守ります。</li>
     <li><b>拠点をタップ</b>すると、占拠した陣営(中立/隣の陣営)を選べます。戦艦は左右にドラッグで耐久(推定)を増減。戦艦へのダメージはそのまま勝利ポイントです。手札の上の pt もドラッグで増減できます。</li>
+    <li>戦場の左下の<b>左拡大</b>で自分と左の相手の側、右下の<b>右拡大</b>で右の相手の側を大きく表示します。拡大中は何もない所をドラッグで表示を動かせます。もう一度押すか「全体」で戻ります。</li>
     <li>誘導(ターゲットを自身に向ける)などのスキルを発動するとロック先が選び直されます。発動した効果は「発動中 ON/OFF」で切り替えられます。</li>
     <li>ダメージや射程はすべて<b>推定</b>です(カードに射程の数値が無いため、遠距離/近距離と戦術技の形から仮の値を置いています)。色一致ボーナスは値が非公開なので、既定は x1.0 で「デッキ」の中で変えられます。</li>
   </ul>
@@ -222,17 +227,17 @@ const M = {
   decks: [null, null, null], // { src, code, cards, cmd }
   built: [null, null, null], // T.buildDeck の結果
   tokens: [],                 // { side, slot(0-4|'cmd'), x, y, aim(0=左の相手,1=右の相手) }
-  hp: {}, points: [0, 0, 0], colorBonus: 0.04, showLock: true,
+  hp: {}, points: [0, 0, 0], colorBonus: 0.04, showLock: true, zoom: 'all', pan: null,
   baseOwner: {},              // { left|right|top: side }(無ければ中立)
   fx: [],                     // 発動中の効果 [{ id, side, slot, name, dur, on, buffs:[{side,slot,stat,mult}] }]
   sel: null, drag: null, hpDrag: null, locks: [], preview: null, dmgLabels: [],
 };
 let DETAILS = {}, INDEX = {};
 function save() {
-  try { localStorage.setItem(STORE, JSON.stringify({ decks: M.decks, tokens: M.tokens, hp: M.hp, points: M.points, colorBonus: M.colorBonus, showLock: M.showLock, baseOwner: M.baseOwner, fx: M.fx })); } catch (e) { /* 保存できなくても動く */ }
+  try { localStorage.setItem(STORE, JSON.stringify({ decks: M.decks, tokens: M.tokens, hp: M.hp, points: M.points, colorBonus: M.colorBonus, showLock: M.showLock, baseOwner: M.baseOwner, fx: M.fx, zoom: M.zoom })); } catch (e) { /* 保存できなくても動く */ }
 }
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s) Object.assign(M, { decks: s.decks || M.decks, tokens: s.tokens || [], hp: s.hp || {}, points: s.points || [0, 0, 0], colorBonus: s.colorBonus != null && s.colorBonus < 0.5 ? s.colorBonus : 0.04, showLock: s.showLock !== false, baseOwner: s.baseOwner || {}, fx: s.fx || [] }); } catch (e) { /* 壊れていたら初期状態 */ }
+  try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s) Object.assign(M, { decks: s.decks || M.decks, tokens: s.tokens || [], hp: s.hp || {}, points: s.points || [0, 0, 0], colorBonus: s.colorBonus != null && s.colorBonus < 0.5 ? s.colorBonus : 0.04, showLock: s.showLock !== false, baseOwner: s.baseOwner || {}, fx: s.fx || [], zoom: ['left', 'right'].includes(s.zoom) ? s.zoom : 'all' }); } catch (e) { /* 壊れていたら初期状態 */ }
 }
 const IMG = (n) => (INDEX[n] && INDEX[n].front_url) || ('./images/' + n + '.webp');
 const unitOf = (side, slot) => { const b = M.built[side]; if (!b) return null; return slot === 'cmd' ? b.commander : b.units.find((u) => u.slot === slot) || null; };
@@ -308,24 +313,49 @@ function refreshTrays() {
 // ================= 画面サイズ =================
 const canvas = document.getElementById('field');
 const ctx = canvas.getContext('2d');
-let view = { w: 300, h: 336, dpr: 1 };
+// view.w = 戦場の幅1あたりのpx(拡大中は大きくなる)、view.h = 戦場全体の高さpx、cw/ch = キャンバスの大きさ、ox/oy = 表示の左上(戦場のpx)
+let view = { w: 300, h: 336, cw: 300, ch: 336, ox: 0, oy: 0, dpr: 1 };
+// 拡大: 'all' = 全体、'left' = 自分と左の相手の側、'right' = 自分と右の相手の側
+const ZOOM_X = { left: [-0.02, 0.62], right: [0.38, 1.02] };
 function resize() {
   const mid = document.getElementById('mid');
   const maxW = Math.min(mid.clientWidth - 16, 560);
   const maxH = mid.clientHeight - 4;
-  const w = Math.max(200, Math.floor(Math.min(maxW, maxH / FIELD_H)));
-  view = { w, h: Math.floor(w * FIELD_H), dpr: window.devicePixelRatio || 1 };
-  canvas.style.width = view.w + 'px'; canvas.style.height = view.h + 'px';
-  canvas.width = Math.round(view.w * view.dpr); canvas.height = Math.round(view.h * view.dpr);
+  const dpr = window.devicePixelRatio || 1;
+  if (M.zoom === 'left' || M.zoom === 'right') {
+    // 拡大中は、上下の空いている所も使ってキャンバスを大きくする
+    const [x0, x1] = ZOOM_X[M.zoom];
+    const cw = Math.max(200, Math.floor(maxW)), ch = Math.max(200, Math.floor(maxH));
+    const w = cw / (x1 - x0);
+    const h = w * FIELD_H;
+    // 相手の戦艦(上)から自分の戦艦(下)のあいだが真ん中に来るように
+    view = { w, h, cw, ch, ox: x0 * w, oy: h > ch ? 0.43 * w - ch / 2 : (h - ch) / 2, dpr };
+    clampView();
+  } else {
+    const w = Math.max(200, Math.floor(Math.min(maxW, maxH / FIELD_H)));
+    view = { w, h: Math.floor(w * FIELD_H), cw: w, ch: Math.floor(w * FIELD_H), ox: 0, oy: 0, dpr };
+  }
+  canvas.style.width = view.cw + 'px'; canvas.style.height = view.ch + 'px';
+  canvas.width = Math.round(view.cw * dpr); canvas.height = Math.round(view.ch * dpr);
+  document.querySelectorAll('#zoomBtns button').forEach((b) => b.classList.toggle('on', b.dataset.z === M.zoom));
+  document.getElementById('zoomBtns').classList.toggle('zoomed', M.zoom === 'left' || M.zoom === 'right');
   draw();
 }
+// 拡大中に戦場の外まで動かしすぎないようにする
+function clampView() {
+  if (M.zoom !== 'left' && M.zoom !== 'right') return;
+  const mx = 0.04 * view.w;
+  view.ox = Math.min(view.w + mx - view.cw, Math.max(-mx, view.ox));
+  if (view.h + 2 * mx > view.ch) view.oy = Math.min(view.h + mx - view.ch, Math.max(-mx, view.oy));
+}
+function setZoom(z) { M.zoom = z; save(); resize(); showInfo(); }
 window.addEventListener('resize', () => { resize(); showInfo(); });
 const X = (v) => v * view.w;
 const tokenR = () => Math.max(11, X(0.03));
 function toField(cx, cy, margin = 0) {
   const r = canvas.getBoundingClientRect();
   if (cx < r.left - margin || cx > r.right + margin || cy < r.top - margin || cy > r.bottom + margin) return null;
-  return { x: Math.min(1, Math.max(0, (cx - r.left) / view.w)), y: Math.min(FIELD_H, Math.max(0, (cy - r.top) / view.w)) };
+  return { x: Math.min(1, Math.max(0, (cx - r.left + view.ox) / view.w)), y: Math.min(FIELD_H, Math.max(0, (cy - r.top + view.oy) / view.w)) };
 }
 
 // ================= ロックとダメージ(推定) =================
@@ -417,7 +447,7 @@ function drawBg() {
   const key = view.w + ':' + view.h + ':' + view.dpr;
   if (!starCache || starCache.key !== key) {
     const cv = document.createElement('canvas');
-    cv.width = canvas.width; cv.height = canvas.height;
+    cv.width = Math.round(view.w * view.dpr); cv.height = Math.round(view.h * view.dpr);
     const g = cv.getContext('2d'); g.scale(view.dpr, view.dpr);
     const grad = g.createLinearGradient(0, 0, 0, view.h); grad.addColorStop(0, '#070b22'); grad.addColorStop(1, '#121a3a');
     g.fillStyle = grad; g.fillRect(0, 0, view.w, view.h);
@@ -619,7 +649,7 @@ function placeDamageLabels() {
     for (const off of SIDEWAYS) for (const k of ALONG) {
       const cx = lb.sx + (lb.ex - lb.sx) * k + nx * off, cy = lb.sy + (lb.ey - lb.sy) * k + ny * off;
       const rc = { x: cx - w / 2, y: cy - h / 2, w, h };
-      let score = (rc.x < 0 || rc.y < 0 || rc.x + w > view.w || rc.y + h > view.h) ? 1e6 : 0;
+      let score = (rc.x < view.ox || rc.y < view.oy || rc.x + w > view.ox + view.cw || rc.y + h > view.oy + view.ch) ? 1e6 : 0;
       for (const o of obs) score += rectOverlap(rc, o) * (o.wt || 1);
       score += Math.abs(off) * 0.6 + Math.abs(k - 0.5) * 8;
       if (!best || score < best.score) best = { score, rc, cx, cy, off, ax: cx - nx * off, ay: cy - ny * off };
@@ -643,7 +673,8 @@ function imgOf(n) {
 }
 
 function draw() {
-  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, -view.ox * view.dpr, -view.oy * view.dpr);
+  ctx.fillStyle = '#0b1016'; ctx.fillRect(view.ox, view.oy, view.cw, view.ch);
   drawBg();
   for (const s of STRUCTS) drawStruct(s);
   const d = M.drag;
@@ -665,7 +696,7 @@ function draw() {
 // ================= ドラッグ =================
 function hitToken(cx, cy) {
   const r = canvas.getBoundingClientRect();
-  const px = cx - r.left, py = cy - r.top;
+  const px = cx - r.left + view.ox, py = cy - r.top + view.oy;
   let best = null, bd = tokenR() + 10;
   for (let i = M.tokens.length - 1; i >= 0; i--) { const t = M.tokens[i]; const dd = Math.hypot(X(t.x) - px, X(t.y) - py); if (dd < bd) { best = t; bd = dd; } }
   return best;
@@ -676,8 +707,8 @@ function startDrag(ev, side, slot, from) {
   const t = tokenOf(side, slot);
   const r = canvas.getBoundingClientRect();
   M.drag = { side, slot, from, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, active: false, pos: null, aim: t ? t.aim : undefined,
-    offX: from === 'token' ? r.left + X(t.x) - ev.clientX : 0,
-    offY: from === 'token' ? r.top + X(t.y) - ev.clientY : (ev.pointerType === 'touch' ? -56 : 0) };
+    offX: from === 'token' ? r.left + X(t.x) - view.ox - ev.clientX : 0,
+    offY: from === 'token' ? r.top + X(t.y) - view.oy - ev.clientY : (ev.pointerType === 'touch' ? -56 : 0) };
   const u = unitOf(side, slot);
   document.getElementById('ghost').style.backgroundImage = `url('${IMG(slot === 'cmd' ? u.number : u.msNumber)}')`;
   if (ev.pointerType !== 'mouse') {
@@ -739,7 +770,7 @@ function dragEnd(ev) {
 // 拠点/戦艦の耐久: 左右ドラッグで増減、ダブルタップで満タン、長押しでメニュー
 function hitStruct(cx, cy) {
   const r = canvas.getBoundingClientRect();
-  const px = cx - r.left, py = cy - r.top;
+  const px = cx - r.left + view.ox, py = cy - r.top + view.oy;
   let best = null, bd = Infinity;
   for (const s of STRUCTS) { const rad = Math.max(22, X(STRUCT_R[s.kind]) * 1.6); const dd = Math.hypot(px - X(s.x), py - X(s.y) - 6); if (dd < rad && dd < bd) { best = s; bd = dd; } }
   return best;
@@ -949,7 +980,8 @@ function showInfo() {
   } else parts.push('<div class="sec muted">戦場に置くと、射程とロック先が出ます。</div>');
   el.innerHTML = parts.join('');
   el.scrollTop = 0;
-  const onRight = t ? t.x < 0.5 : side !== 0 ? side === 1 : true;
+  // 詳細はユニットがいない側(画面の左右)に重ねる
+  const onRight = t ? X(t.x) - view.ox < view.cw / 2 : side !== 0 ? side === 1 : true;
   el.className = onRight ? 'right' : 'left';
   el.style.borderColor = SIDE_COL[side];
   const r = canvas.getBoundingClientRect();
@@ -1019,11 +1051,27 @@ canvas.addEventListener('pointerdown', (ev) => {
   const st = hitStruct(ev.clientX, ev.clientY);
   if (st && st.kind === 'base') { ev.preventDefault(); openBaseMenu(st, ev.clientX, ev.clientY); return; }
   if (st) { startHpDrag(ev, st); return; }
-  M.sel = null; refreshTrays(); draw(); showInfo();
+  // 何もない所: 拡大中はドラッグで表示を動かす。動かさずに離したら選択を外す
+  M.pan = { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, ox: view.ox, oy: view.oy, moved: false };
 });
 canvas.addEventListener('contextmenu', (ev) => { ev.preventDefault(); const t = hitToken(ev.clientX, ev.clientY); if (t) openUnitMenu(t, ev.clientX, ev.clientY); });
-document.addEventListener('pointermove', (ev) => { if (!hpDragMove(ev)) dragMove(ev); });
-document.addEventListener('pointerup', (ev) => { if (!hpDragEnd(ev)) dragEnd(ev); });
+function panMove(ev) {
+  const p = M.pan;
+  if (!p || ev.pointerId !== p.id) return false;
+  const dx = ev.clientX - p.x0, dy = ev.clientY - p.y0;
+  if (!p.moved && Math.hypot(dx, dy) > 6) p.moved = true;
+  if (p.moved && M.zoom !== 'all' && M.zoom) { view.ox = p.ox - dx; view.oy = p.oy - dy; clampView(); draw(); }
+  return true;
+}
+function panEnd(ev) {
+  const p = M.pan;
+  if (!p || ev.pointerId !== p.id) return false;
+  M.pan = null;
+  if (!p.moved) { M.sel = null; refreshTrays(); draw(); showInfo(); }
+  return true;
+}
+document.addEventListener('pointermove', (ev) => { if (!panMove(ev) && !hpDragMove(ev)) dragMove(ev); });
+document.addEventListener('pointerup', (ev) => { if (!panEnd(ev) && !hpDragEnd(ev)) dragEnd(ev); });
 document.addEventListener('pointercancel', (ev) => {
   if (M.hpDrag && ev.pointerId === M.hpDrag.id) { clearTimeout(M.hpDrag.timer); M.hpDrag = null; draw(); return; }
   if (M.drag && ev.pointerId === M.drag.id) { clearTimeout(M.drag.timer); M.drag = null; document.getElementById('ghost').style.display = 'none'; draw(); }
@@ -1038,6 +1086,8 @@ for (let s = 0; s < 3; s++) {
   el.addEventListener('pointerup', () => { if (d && M.points[s] === d.v0) { const now = Date.now(); if (now - last < 350) { M.points[s] = 0; refreshTrays(); } last = now; } d = null; save(); });
 }
 document.getElementById('deckBtn').onclick = openSheet;
+// 左拡大/右拡大: もう一度押すと全体に戻る
+document.querySelectorAll('#zoomBtns button').forEach((b) => { b.onclick = () => setZoom(M.zoom === b.dataset.z ? 'all' : b.dataset.z); });
 document.getElementById('lockBtn').onclick = (e) => { M.showLock = !M.showLock; e.target.classList.toggle('on', M.showLock); save(); draw(); };
 document.getElementById('clearBtn').onclick = () => { M.tokens = []; M.hp = {}; M.points = [0, 0, 0]; M.baseOwner = {}; M.fx = []; M.sel = null; M.preview = null; save(); refreshTrays(); draw(); showInfo(); renderFx(); };
 document.getElementById('title').onclick = () => { document.getElementById('howto').style.display = 'block'; };
