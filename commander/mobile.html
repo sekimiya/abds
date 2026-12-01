@@ -2551,7 +2551,7 @@ function acStatsHtml(msOcr, plOcr, cost, cat) {
     `<div class="ac-stat-head">${cat ? `<span class="ac-cat ac-cat-${cat}">${cat}</span>` : ''}<span class="ac-cost">出撃コスト <b>${cost || '-'}</b></span></div>`;
   return `<div class="ac-stats">${head}` + rows.map(r =>
     `<div class="ac-stat" data-stat="${r.key}"><span class="ac-stat-l">${r.label}</span><span class="ac-stat-v">${r.total || '-'}</span>` +
-    `<span class="ac-stat-bar"><i style="width:${Math.min(r.total / 11, 100)}%"></i></span></div>`).join('') + '</div>';
+    `<span class="ac-stat-bar"><i style="width:${Math.min(r.total / acStatBarMax(r.key) * 100, 100)}%"></i></span></div>`).join('') + '</div>';
 }
 // MSアビリティ・戦術技・PLスキルを1行ずつ。説明文はツールチップ(全文はカード詳細)
 function acAbilityRowsHtml(msOcr, plOcr) {
@@ -2678,6 +2678,20 @@ function acCmdThemeStyle(colors) {
   return `--th-c:${a.c};--th-c2:${b.c};--th-bg:${a.bg};--th-bg2:${b.bg};--th-line:${a.line};--th-line2:${b.line}`;
 }
 
+// ステータスバーの目盛り(ATK・HPで別々)。カード一覧のMS最大値+PL最大値で満タンにし、
+// デッキにそれを超えるユニットがいればその値まで広げる(AB版 statBarMax と同じ考え方)。
+// 詳細欄・セット合計バー・スクショで同じ目盛りを使い、ATKとHPのバーの長さを比べられるようにする
+function acStatBarMax(key) {
+  const top = (type) => Math.max(0, ...(AppState.cardIndex || []).filter(c => c.type === type).map(c => parseInt(c[key]) || 0));
+  let max = (top('MS') + top('PL')) || 1100;
+  for (let u = 0; u < 5; u++) {
+    const ms = AppState.deckOcr[u], pl = AppState.deckOcr[u + 5];
+    if (!ms && !pl) continue;
+    const r = calcUnitStats(ms, pl).find(x => x.key === key);
+    if (r) max = Math.max(max, r.total);
+  }
+  return max;
+}
 // AC版: ユニットのATK/HP = MSとPLの表記値の合計(地形・リンク・作品Lvの概念は無い)
 function calcUnitStats(msOcr, plOcr, terrainMult) {
   const si = (v) => parseInt(v) || 0;
@@ -4013,10 +4027,10 @@ const UIRenderer = {
     const msOcr = AppState.deckOcr[u];
     const plOcr = AppState.deckOcr[u + 5];
     const rows = calcUnitStats(msOcr, plOcr, this._getTerrainMultiplier(msOcr));
-    const barMax = 1400;
     const totals = {};
     rows.forEach(r => {
       totals[r.key] = r.total;
+      const barMax = acStatBarMax(r.key);
       const bar = el.querySelector(`[data-stat="${r.key}"]`);
       if (!bar) return;
       // 地形マイナス時はtotalまでに切り詰め(負のオーバーレイは3pxバーでは描かない)
