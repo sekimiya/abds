@@ -2163,14 +2163,8 @@ body.picking-split .trade-sec.picking .trade-grid{
       </div>
       <div class="cache-modal-btns">
         <button class="primary" id="cmDlBtn" onclick="ImageCache.startDownload()">キャッシュ作成</button>
-        <button class="primary" id="cmImportBtn" onclick="document.getElementById('cmFolderInput').click()" style="background:#4caf50">画像インポート</button>
-        <input type="file" id="cmFolderInput" webkitdirectory multiple accept="image/*" style="display:none" onchange="ImageCache.importFromFolder(this.files)">
         <button class="danger" id="cmClearBtn" onclick="ImageCache.clear()">全クリア</button>
         <button onclick="ImageCache.closeModal()">閉じる</button>
-      </div>
-      <div class="cache-modal-warn" style="font-size:11px;margin-top:8px;color:#aaa">
-        画像インポート: DLスクリプトで取得した画像フォルダを選択してキャッシュに取り込みます。<br>
-        <a href="./download_images.html" target="_blank" style="color:#64b5f6">画像ダウンロード方法はこちら</a>
       </div>
     </div>
   </div>
@@ -3451,7 +3445,6 @@ const DeckManager = {
 let PLACEHOLDER_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='280'%3E%3Crect fill='%231a1a1a' width='200' height='280'/%3E%3Ctext fill='%23555' font-size='12' x='100' y='140' text-anchor='middle'%3Eno image%3C/text%3E%3C/svg%3E";
 const DISABLED_PLACEHOLDER_PROD = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='280'%3E%3Crect fill='%231a1a1a' width='200' height='280'/%3E%3Ctext fill='%23ff5252' font-size='18' font-weight='bold' x='100' y='130' text-anchor='middle'%3E%E7%94%BB%E5%83%8F%E8%A1%A8%E7%A4%BA%E5%81%9C%E6%AD%A2%E4%B8%AD%3C/text%3E%3Ctext fill='%23ff8a80' font-size='13' x='100' y='158' text-anchor='middle'%3E%E6%A8%A9%E5%88%A9%E8%80%85%E3%81%AE%E8%A6%81%E8%AB%8B%E3%81%AB%E3%82%88%E3%82%8A%E5%81%9C%E6%AD%A2%3C/text%3E%3C/svg%3E";
 const DISABLED_PLACEHOLDER_TEST = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='280'%3E%3Crect fill='%231a1a1a' width='200' height='280'/%3E%3Ctext fill='%23ff9800' font-size='18' font-weight='bold' x='100' y='130' text-anchor='middle'%3E%E7%94%BB%E5%83%8F%E8%A1%A8%E7%A4%BA%E5%81%9C%E6%AD%A2%E4%B8%AD%3C/text%3E%3Ctext fill='%23ffb74d' font-size='13' x='100' y='158' text-anchor='middle'%3E%E3%82%AD%E3%83%AB%E3%82%B9%E3%82%A4%E3%83%83%E3%83%81%E3%83%86%E3%82%B9%E3%83%88%E4%B8%AD%3C/text%3E%3C/svg%3E";
-const IMG_BASE = './images/cards/';
 const ImageCache = {
   CONCURRENCY: 8,
   _cachedKeys: new Set(),
@@ -3459,10 +3452,30 @@ const ImageCache = {
   _cacheLost: false,
   _disabled: false,
 
+  // AB版のSW(サイト直下)が消さずに残すのは card-images-v1 だけなので同じ箱を使う。
+  // AC版の分は commander/images/ 配下のURLで見分け、AB版の画像には触れない。
+  _CACHE: 'card-images-v1',
+  _isAcUrl(url) { return url.startsWith(new URL('./images/', location.href).href); },
+  _absUrl(rel) { return rel ? new URL(rel, location.href).href : null; },
+  // AC版の画像は card_index の front_url/back_url(commander/images/ の webp)
   _imgUrl(cardNumber, side) {
-    return side === 'back'
-      ? `${IMG_BASE}${cardNumber}_b.jpg`
-      : `${IMG_BASE}${cardNumber}.jpg`;
+    const card = (AppState.cardIndex || []).find(c => c.number === cardNumber);
+    return card ? this._absUrl(side === 'back' ? card.back_url : card.front_url) : null;
+  },
+  async _deleteAcEntries() {
+    try {
+      const cache = await caches.open(this._CACHE);
+      for (const req of await cache.keys()) { if (this._isAcUrl(req.url)) await cache.delete(req); }
+    } catch (_) {}
+  },
+  // 1枚取得してキャッシュに格納(SWは使わずページから直接入れる)
+  async _cacheOne(cache, url) {
+    try {
+      const res = await fetch(url, { cache: 'no-cache' });
+      if (!res.ok) return false;
+      await cache.put(new Request(url), res);
+      return true;
+    } catch (_) { return false; }
   },
 
   // --- Init: SW Cache にあるキーを列挙 ---
@@ -3480,7 +3493,7 @@ const ImageCache = {
             this._updateCount(0);
             PLACEHOLDER_SVG = this._disabledMode === 'test' ? DISABLED_PLACEHOLDER_TEST : DISABLED_PLACEHOLDER_PROD;
             if (this._disabledMode === 'prod') {
-              try { await caches.delete('card-images-v1'); } catch (_) {}
+              await this._deleteAcEntries();
               localStorage.removeItem('acds_cacheCreated');
             }
             console.warn('ImageCache: disabled by remote kill switch (mode:', this._disabledMode + ')');
@@ -3490,13 +3503,10 @@ const ImageCache = {
         }
       } catch (e) { /* version.json取得失敗時はキャッシュ有効のまま */ }
 
-      const cache = await caches.open('card-images-v1');
+      // _cachedKeys はキャッシュ済み画像の絶対URL(AC版の分だけ)
+      const cache = await caches.open(this._CACHE);
       const keys = await cache.keys();
-      keys.forEach(req => {
-        const url = new URL(req.url);
-        const m = url.pathname.match(/\/([A-Za-z0-9_\-]+(?:_b)?)\.(jpg|png)/);
-        if (m) this._cachedKeys.add(m[1]);
-      });
+      keys.forEach(req => { if (this._isAcUrl(req.url)) this._cachedKeys.add(req.url); });
       this._updateCount(this._cachedKeys.size);
       console.log('ImageCache: SW cache has', this._cachedKeys.size, 'images');
 
@@ -3557,33 +3567,25 @@ const ImageCache = {
     document.body.appendChild(overlay);
   },
 
-  // --- Resolve: 公式URLを返す（SWがキャッシュ済みならオフラインでも表示可） ---
+  // --- Resolve: card_index の画像URL(commander/images/)を返す ---
   resolve(cardNumber, side = 'front') {
     if (!cardNumber || this._disabled) return null;
-    const key = side === 'back' ? `${cardNumber}_b` : cardNumber;
-    if (this._cachedKeys.has(key)) {
-      return this._imgUrl(cardNumber, side);
-    }
-    return null;
+    return this._imgUrl(cardNumber, side);
   },
 
   // --- resolveTacticsUrl: 作戦カード画像もキャッシュ済みのみ表示 ---
   resolveTacticsUrl(url) {
     if (!url || this._disabled) return null;
-    const m = url.match(/\/([A-Za-z0-9_\-]+)\.(jpg|png)$/);
-    if (m && this._cachedKeys.has(m[1])) return url;
-    return null;
+    return this._cachedKeys.has(this._absUrl(url)) ? url : null;
   },
 
   // --- toDataUrl: CORSプロキシ経由でdata URL変換（REC用） ---
   async toDataUrl(cardNumber, side = 'front') {
     if (!cardNumber) return null;
     const url = this._imgUrl(cardNumber, side);
-    // CORSプロキシ経由で取得（プロキシがCORSヘッダーを付与するので読み取り可能）
-    const proxies = [
-      u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
-      u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-    ];
+    if (!url) return null;
+    // AC版の画像は同じサイト(commander/images/)にあるので、CORSプロキシを通さずそのまま取得する
+    const proxies = [u => u];
     for (const mkUrl of proxies) {
       try {
         const res = await fetch(mkUrl(url), { signal: AbortSignal.timeout(8000) });
@@ -3631,7 +3633,7 @@ const ImageCache = {
 
   // --- Clear: SW Cache を削除 ---
   async clear() {
-    try { await caches.delete('card-images-v1'); } catch (_) {}
+    await this._deleteAcEntries();
     this._cachedKeys.clear();
     this._cacheLost = false;
     localStorage.removeItem('acds_cacheCreated');
@@ -3666,21 +3668,11 @@ const ImageCache = {
       try { await CardService.fetchIndex(); } catch (_) {}
     }
 
+    // AC版は作戦カードが無いので、カードの表裏だけ(キーは画像の絶対URL)
     const items = [];
     (AppState.cardIndex || []).forEach(c => {
-      const num = c.number;
-      if (!num) return;
-      items.push({ key: num, url: this._imgUrl(num, 'front') });
-      items.push({ key: `${num}_b`, url: this._imgUrl(num, 'back') });
-    });
-    // 作戦カード画像も追加
-    ['main', 'sub'].forEach(type => {
-      (AppState.tacticsCards[type] || []).forEach(c => {
-        if (c.thumbnail_url) {
-          const m = c.thumbnail_url.match(/\/([A-Za-z0-9_\-]+)\.(jpg|png)$/);
-          if (m) items.push({ key: m[1], url: c.thumbnail_url });
-        }
-      });
+      if (!c.number) return;
+      [c.front_url, c.back_url].forEach(u => { const url = this._absUrl(u); if (url) items.push({ key: url, url }); });
     });
     if (!items.length) {
       Toast.show('カードデータがありません', 'error');
@@ -3696,20 +3688,9 @@ const ImageCache = {
     const total = items.length;
     if (done > 0) this._onProgress(done, total, failed);
 
-    // SW経由で画像をfetch→キャッシュ格納（SWのfetchハンドラはcache-onlyなのでメッセージAPIで依頼）
-    const sw = navigator.serviceWorker?.controller;
     const queue = [...toFetch];
-    const cacheOneImage = (key, url) => new Promise(resolve => {
-      if (!sw) { resolve(false); return; }
-      const handler = (e) => {
-        if (e.data && (e.data.type === 'CACHE_IMAGE_OK' || e.data.type === 'CACHE_IMAGE_FAIL') && e.data.url === url) {
-          navigator.serviceWorker.removeEventListener('message', handler);
-          resolve(e.data.type === 'CACHE_IMAGE_OK');
-        }
-      };
-      navigator.serviceWorker.addEventListener('message', handler);
-      sw.postMessage({ type: 'CACHE_IMAGE', url });
-    });
+    const cache = await caches.open(this._CACHE);
+    const cacheOneImage = (key, url) => this._cacheOne(cache, url);
     const worker = async () => {
       while (queue.length) {
         const { key, url } = queue.shift();
@@ -3747,59 +3728,6 @@ const ImageCache = {
       `${current} / ${total}` + (failed ? `  (失敗: ${failed})` : '');
     document.getElementById('cacheCount').textContent = '作成中...';
   },
-
-  // --- Import: ローカルフォルダから画像をSWキャッシュに取り込み ---
-  async importFromFolder(files) {
-    if (!files || !files.length) return;
-    if (this._downloading) return;
-    this._downloading = true;
-    document.getElementById('cmImportBtn').disabled = true;
-    document.getElementById('cmDlBtn').disabled = true;
-    document.getElementById('cmClearBtn').disabled = true;
-    document.getElementById('cmProgress').style.display = '';
-    document.getElementById('cmPct').style.display = '';
-    document.getElementById('cmDetail').textContent = 'インポート中...';
-
-    const cache = await caches.open(IMAGE_CACHE);
-    let done = 0, imported = 0, skipped = 0;
-    const total = files.length;
-
-    for (const file of files) {
-      if (!file.type.startsWith('image/')) { skipped++; done++; continue; }
-      // ファイル名からカード番号を抽出: AB01-001.jpg or AB01-001_b.jpg or PR-438_p1.jpg or PR-438_p1_b.jpg
-      const m = file.name.match(/^([A-Za-z0-9\-]+(?:_p\d+)?)((?:_b)?)\.(jpg|jpeg|png)$/i);
-      if (!m) { skipped++; done++; this._onProgress(done, total, skipped); continue; }
-      const cardNum = m[1];
-      const side = m[2]; // '' or '_b'
-      const url = `${IMG_BASE}${cardNum}${side}.jpg`;
-      try {
-        const buf = await file.arrayBuffer();
-        const response = new Response(buf, {
-          headers: { 'Content-Type': file.type, 'Content-Length': buf.byteLength }
-        });
-        await cache.put(new Request(url), response);
-        const key = side ? `${cardNum}_b` : cardNum;
-        this._cachedKeys.add(key);
-        imported++;
-      } catch (e) { console.warn('Import failed:', file.name, e); }
-      done++;
-      this._onProgress(done, total, total - done);
-    }
-
-    this._downloading = false;
-    this._refreshStats();
-    if (this._cachedKeys.size > 0) localStorage.setItem('acds_cacheCreated', '1');
-    document.getElementById('cmProgressBar').style.width = '100%';
-    document.getElementById('cmPct').textContent = '完了';
-    document.getElementById('cmDetail').textContent = `${imported}枚インポート` + (skipped ? ` (スキップ: ${skipped})` : '');
-    document.getElementById('cmImportBtn').disabled = false;
-    document.getElementById('cmDlBtn').disabled = false;
-    document.getElementById('cmClearBtn').disabled = false;
-    document.getElementById('cmFolderInput').value = '';
-    Toast.show(`${imported}枚の画像をインポートしました`, 'success', 4000);
-    UIRenderer.renderAll();
-    SearchPanel.applyFilters();
-  }
 };
 
 // ================================================================
@@ -6650,24 +6578,10 @@ function resetFontScale() {
 
 async function clearDataCacheAndReload() {
   if (!confirm('アプリロジックを更新します。画像キャッシュには影響はありません。')) return;
-  try {
-    // SW data cache + app shell cache を削除（画像キャッシュは保持）
-    const keys = await caches.keys();
-    for (const k of keys) {
-      if (k === 'card-images-v1') continue;
-      await caches.delete(k);
-    }
-    // IndexedDB (card details cache) を削除
-    if (window.indexedDB) {
-      try { indexedDB.deleteDatabase('abds-pwa-v1'); } catch (_) {}
-    }
-    // SW を再取得（unregisterせずupdateで最新SWを反映）
-    if ('serviceWorker' in navigator) {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      for (const r of regs) { try { await r.update(); } catch (_) {} }
-    }
-  } catch (e) { console.warn('Cache clear error:', e); }
-  // キャッシュが有効な場合、未取得画像をチェックしてダウンロード
+  // AC版はSWを持たないので、消すのはAC版のカード詳細キャッシュ(IndexedDB)だけ。
+  // 同じサイトのAB版のキャッシュやSWには触れない
+  if (window.indexedDB) { try { indexedDB.deleteDatabase('acds-pwa-v1'); } catch (_) {} }
+  // キャッシュ作成済みなら、新しく増えたカードの画像だけ追加でキャッシュする
   if (!ImageCache._disabled && ImageCache._cachedKeys.size > 0) {
     try {
       const res = await fetch('./data/card_index.json', { cache: 'no-store' });
@@ -6675,34 +6589,24 @@ async function clearDataCacheAndReload() {
       const missing = [];
       for (const c of cards) {
         if (!c.number) continue;
-        if (!ImageCache._cachedKeys.has(c.number)) missing.push({ key: c.number, url: ImageCache._imgUrl(c.number, 'front') });
-        if (!ImageCache._cachedKeys.has(c.number + '_b')) missing.push({ key: c.number + '_b', url: ImageCache._imgUrl(c.number, 'back') });
+        [c.front_url, c.back_url].forEach(u => {
+          const url = ImageCache._absUrl(u);
+          if (url && !ImageCache._cachedKeys.has(url)) missing.push(url);
+        });
       }
       if (missing.length > 0) {
         Toast.show(`新規カード画像 ${missing.length}枚をキャッシュ中...`, 'info', 3000);
-        const sw = navigator.serviceWorker?.controller;
-        if (sw) {
-          const cacheOne = (key, url) => new Promise(resolve => {
-            const handler = (e) => {
-              if (e.data && (e.data.type === 'CACHE_IMAGE_OK' || e.data.type === 'CACHE_IMAGE_FAIL') && e.data.url === url) {
-                navigator.serviceWorker.removeEventListener('message', handler);
-                resolve(e.data.type === 'CACHE_IMAGE_OK');
-              }
-            };
-            navigator.serviceWorker.addEventListener('message', handler);
-            sw.postMessage({ type: 'CACHE_IMAGE', url });
-          });
-          const queue = [...missing];
-          let ok = 0;
-          const worker = async () => {
-            while (queue.length) {
-              const { key, url } = queue.shift();
-              if (await cacheOne(key, url)) { ImageCache._cachedKeys.add(key); ok++; }
-            }
-          };
-          await Promise.all(Array.from({ length: Math.min(8, missing.length) }, () => worker()));
-          if (ok > 0) Toast.show(`${ok}枚の新規画像をキャッシュしました`, 'success', 3000);
-        }
+        const cache = await caches.open(ImageCache._CACHE);
+        const queue = [...missing];
+        let ok = 0;
+        const worker = async () => {
+          while (queue.length) {
+            const url = queue.shift();
+            if (await ImageCache._cacheOne(cache, url)) { ImageCache._cachedKeys.add(url); ok++; }
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(8, missing.length) }, () => worker()));
+        if (ok > 0) Toast.show(`${ok}枚の新規画像をキャッシュしました`, 'success', 3000);
       }
     } catch (e) { console.warn('Image cache update error:', e); }
   }
