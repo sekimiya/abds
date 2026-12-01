@@ -19,7 +19,8 @@ const TERRAIN_STYLE = {
   water: { top: '#0f4a70', bottom: '#0b3150' },
 };
 const terrainCache = {};
-function drawTerrainBg(ctx, terrain, w, h, dpr) {
+// z / ox / oy: 戦術マップの拡大(倍率と、表示の左上の位置px)。省略時は等倍
+function drawTerrainBg(ctx, terrain, w, h, dpr, z = 1, ox = 0, oy = 0) {
   const key = `${terrain}:${w}:${h}:${dpr}`;
   let cv = terrainCache[key];
   if (!cv) {
@@ -72,7 +73,8 @@ function drawTerrainBg(ctx, terrain, w, h, dpr) {
   }
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(cv, 0, 0);
+  if (z === 1 && !ox && !oy) ctx.drawImage(cv, 0, 0);
+  else ctx.drawImage(cv, -ox * dpr, -oy * dpr, cv.width * z, cv.height * z);
   ctx.restore();
 }
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

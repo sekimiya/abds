@@ -43,7 +43,8 @@ a { color: var(--mine); }
   display: flex; align-items: center; justify-content: center; text-decoration: none; box-shadow: 0 0 8px rgba(104,239,189,.35); }
 #backBtn span { display: block; font-size: 8px; line-height: 1.05; font-weight: 800; text-align: center; }
 #top > button { white-space: nowrap; }
-@media (max-width: 420px) { #top h1 { font-size: 12px; } #app #top > button { padding: 5px 5px; } #top { gap: 4px; padding-left: 6px; padding-right: 6px; } }
+@media (max-width: 420px) { #top h1 { font-size: 12px; } #app #top > button { padding: 5px 4px; font-size: 11px; } #top { gap: 3px; padding-left: 5px; padding-right: 5px; } #top h1 .q { margin-left: 1px; } }
+@media (max-width: 380px) { #top h1 small { display: none; } }
 #top button { font-size: 12px; padding: 5px 9px; }
 
 .tray { width: 100%; max-width: 560px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; padding: 3px 8px; }
@@ -90,6 +91,7 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
 #unitMenu .ttl { font-size: 12px; font-weight: 700; color: var(--muted); }
 #unitMenu button { font-size: 13px; padding: 8px 10px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #unitMenu button.danger { border-color: var(--cpu); color: #ff8a9b; }
+#zoomReset { position: absolute; right: 6px; top: 6px; z-index: 6; display: none; font-size: 11px; padding: 4px 10px; background: rgba(20,28,38,.88); }
 #fxPanel { position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 5; display: none; max-height: 30%; overflow-y: auto;
   padding: 5px 7px; font-size: 10.5px; line-height: 1.45; background: rgba(8,12,18,.9); border: 1px solid #2b3a4a; border-radius: 8px; }
 #fxPanel .x { float: right; padding: 2px 8px; font-size: 11px; }
@@ -160,6 +162,17 @@ canvas#field { display: block; border-radius: 8px; touch-action: none; -webkit-t
 #info .muted { color: var(--muted); }
 
 /* デッキ設定 */
+#calcSheet { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.6); display: none; align-items: flex-end; justify-content: center; }
+#calcSheet .inner { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: var(--bg); border-radius: 12px 12px 0 0;
+  border: 1px solid var(--line); padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); font-size: 12px; line-height: 1.55; -webkit-user-select: text; user-select: text; }
+#calcSheet h2 { font-size: 14px; margin: 12px 0 6px; } #calcSheet h2.mine { color: var(--mine); } #calcSheet h2.cpu { color: var(--cpu); }
+#calcSheet .tg { border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; margin-bottom: 7px; background: var(--panel); }
+#calcSheet .tg .hd { display: flex; justify-content: space-between; gap: 6px; font-weight: 700; }
+#calcSheet .big { font-size: 15px; color: var(--gold); }
+#calcSheet .at { font-size: 11px; color: #cfd8e3; }
+#calcSheet .out { color: var(--muted); }
+#calcSheet .muted { color: var(--muted); }
+#calcSheet .row { display: flex; justify-content: space-between; align-items: center; }
 #deckSheet { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.6); display: none; align-items: flex-end; justify-content: center; }
 #deckSheet .inner { width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; background: var(--bg); border-radius: 12px 12px 0 0;
   border: 1px solid var(--line); padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); }
@@ -220,12 +233,13 @@ body.desk canvas#field { cursor: default; }
     <h1 id="howtoBtn" title="使い方">戦術マップ<small>β</small><i class="q">?</i></h1>
     <button id="deckBtn">デッキ</button>
     <button id="lockBtn" title="誰が誰をロックしているかの矢印を切り替え">ロック</button>
+    <button id="calcBtn" title="今のロック関係で、何サイクルで落ちるか">ダメ計</button>
     <button id="nameBtn" title="ユニットの下の表示を切り替え(名前とゲージ / 名前 / なし)">表示</button>
     <button id="clearBtn">全て戻す</button>
   </div>
   <div class="tray-label"><span class="cpu">相手 <b id="pct1"></b></span><span class="tacs" id="tacs1"></span></div>
   <div class="tray cpu" id="tray1"></div>
-  <div id="mid"><div id="fieldWrap"><canvas id="field"></canvas><div id="fxPanel"></div></div></div>
+  <div id="mid"><div id="fieldWrap"><canvas id="field"></canvas><div id="fxPanel"></div><button id="zoomReset" type="button">全体</button></div></div>
   <div class="tray-label"><span class="mine">自分 <b id="pct0"></b></span><span class="tacs" id="tacs0"></span></div>
   <div class="tray mine" id="tray0"></div>
 </div>
@@ -238,6 +252,7 @@ body.desk canvas#field { cursor: default; }
 <div id="info"></div>
 <div id="unitMenu"></div>
 
+<div id="calcSheet"><div class="inner" id="calcInner"></div></div>
 <div id="deckSheet"><div class="inner">
   <div class="row" style="justify-content:space-between"><b>デッキと地形</b><button class="primary" id="deckClose">閉じる</button></div>
   <div class="note">デッキを変えると、その側の配置はリセットされます。ステータスは地形適性とリンクアビリティの補正込みです。</div>
@@ -295,6 +310,8 @@ body.desk canvas#field { cursor: default; }
   <ul>
     <li>拠点と戦艦、戦艦の横のコスト(右)と残り時間 TIME(左)は、<b>左右にドラッグ</b>で増減します。<b>ダブルタップ</b>で元の値に戻ります。</li>
     <li>防衛のユニットからは、守っている拠点(所属コートの拠点。壊れていれば戦艦)へ<b>緑の点線の矢印</b>と守る範囲の円が出ます。円に敵が入るとその敵にロックし直します。守る拠点は詳細の「所属コート」で切り替わります。</li>
+    <li>スマホは戦場を<b>2本指で広げると拡大</b>できます(最大3倍)。拡大中は何もない所を1本指でドラッグすると表示が動きます。右上の「全体」で戻ります。</li>
+    <li>上の<b>ダメ計</b>で、今のロック関係のまま何サイクル(全員が1発ずつ当てる間)で落ちるかを、相手ごとに見られます。</li>
     <li>拠点と戦艦を<b>少し長押し</b>すると「破壊する」「満タンに戻す」を選べます。拠点が壊れると、ロックの向きも変わります。</li>
     <li>ロックの矢印の途中の数字は、狙っている相手への1発のダメージ(推定)です。黄色は相性有利、灰色は不利。詳細の上部にも武器ごと・戦術技の対ユニット/対拠点ダメージ、ロックの欄に撃破まで何発かが出ます。</li>
     <li>戦場のユニットを<b>長押し</b>(PCは右クリック)するとメニューが出ます。「詳細を見る」のほか、通常攻撃・戦術技(EB/SQUAD SP/UNITED SP)・MSアビリティ・PLスキルを<b>発動</b>できます。射程と当たる相手、1発のダメージ(推定)が戦場に出ます。拠点の耐久は減らないので、必要なら自分でドラッグして減らしてください。</li>
@@ -324,7 +341,7 @@ body.desk canvas#field { cursor: default; }
 <div id="rotateHint">戦場が縦長なので、スマホは縦向きで使ってください。</div>
 
 <script src="./battle_engine.js?v=20261201b"></script>
-<script src="./battle_common.js?v=20261201b"></script>
+<script src="./battle_common.js?v=20261201c"></script>
 <script>
 'use strict';
 const P = E.P, L = P.FIELD_LEN;
@@ -471,7 +488,9 @@ function rebuild(side) {
 
 const canvas = document.getElementById('field');
 const ctx = canvas.getContext('2d');
-let view = { w: 300, h: 390, dpr: 1 };
+// view.w = 戦場の幅1あたりのpx(ピンチで拡大すると大きくなる)、view.h = 戦場全体の高さpx、
+// bw/cw/ch = 等倍のときの幅とキャンバスの大きさ、ox/oy = 表示の左上(戦場のpx)、z = 拡大率
+let view = { w: 300, h: 390, bw: 300, cw: 300, ch: 390, ox: 0, oy: 0, z: 1, dpr: 1 };
 // PCの広い画面では3列の配置にする(幅1100px以上かつ高さ600px以上)
 const DESK_MQ = window.matchMedia('(min-width: 1100px) and (min-height: 600px)');
 const isDesk = () => DESK_MQ.matches;
@@ -482,11 +501,71 @@ function resize() {
   const maxW = Math.min(mid.clientWidth - 16, isDesk() ? 680 : 544);
   const maxH = mid.clientHeight - 4;
   const w = Math.max(200, Math.floor(Math.min(maxW, maxH / L)));
-  view = { w, h: Math.floor(w * L), dpr: window.devicePixelRatio || 1 };
-  canvas.style.width = view.w + 'px'; canvas.style.height = view.h + 'px';
-  canvas.width = Math.round(view.w * view.dpr); canvas.height = Math.round(view.h * view.dpr);
+  const z = view.z || 1, ch = Math.floor(w * L);
+  // 拡大中は、拡大前と同じ場所(割合)を表示し続ける
+  const kx = view.cw ? (view.ox + view.cw / 2) / (view.w || 1) : 0.5, ky = view.ch ? (view.oy + view.ch / 2) / (view.w || 1) : L / 2;
+  view = { w: w * z, h: ch * z, bw: w, cw: w, ch, z, ox: 0, oy: 0, dpr: window.devicePixelRatio || 1 };
+  if (z > 1) { view.ox = kx * view.w - w / 2; view.oy = ky * view.w - ch / 2; clampView(); }
+  canvas.style.width = view.cw + 'px'; canvas.style.height = view.ch + 'px';
+  canvas.width = Math.round(view.cw * view.dpr); canvas.height = Math.round(view.ch * view.dpr);
+  updateZoomBtn();
   draw();
 }
+// ---- ピンチで拡大(スマホ) ----
+// 2本指で広げる/縮める(1〜3倍)。拡大中は何もない所を1本指でドラッグして表示を動かす。「全体」で元に戻す
+function clampView() {
+  view.ox = Math.min(view.w - view.cw, Math.max(0, view.ox));
+  view.oy = Math.min(view.h - view.ch, Math.max(0, view.oy));
+}
+function setZoom(z, sx, sy) {
+  // (sx, sy) = その点(キャンバス上の位置px)の下にある戦場を動かさずに拡大する
+  z = Math.min(3, Math.max(1, z));
+  const fx = (sx + view.ox) / view.w, fy = (sy + view.oy) / view.w;
+  view.z = z; view.w = view.bw * z; view.h = view.ch * z;
+  view.ox = fx * view.w - sx; view.oy = fy * view.w - sy;
+  if (z === 1) { view.ox = 0; view.oy = 0; }
+  clampView(); updateZoomBtn(); draw(); showInfo();
+}
+function updateZoomBtn() { const b = document.getElementById('zoomReset'); if (b) b.style.display = view.z > 1.01 ? 'block' : 'none'; }
+const touches = new Map();
+let pinch = null;
+function pinchStart() {
+  const [a, b] = [...touches.values()];
+  const r = canvas.getBoundingClientRect();
+  // 1本目の指で始めていたドラッグや耐久の操作はやめる
+  if (M.drag) { clearTimeout(M.drag.timer); M.drag = null; document.getElementById('ghost').style.display = 'none'; }
+  if (M.hpDrag) { clearTimeout(M.hpDrag.timer); if (M.hpDrag.active) { if (M.hpDrag.hp0 == null) delete M.hp[M.hpDrag.s.key]; else M.hp[M.hpDrag.s.key] = M.hpDrag.hp0; } M.hpDrag = null; }
+  M.pan = null;
+  pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: view.z, mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top, ox0: view.ox, oy0: view.oy };
+  pinch.fx = (pinch.mx + view.ox) / view.w; pinch.fy = (pinch.my + view.oy) / view.w;
+}
+function pinchMove() {
+  const [a, b] = [...touches.values()];
+  const r = canvas.getBoundingClientRect();
+  const z = Math.min(3, Math.max(1, pinch.z0 * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0));
+  const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+  view.z = z; view.w = view.bw * z; view.h = view.ch * z;
+  view.ox = pinch.fx * view.w - mx; view.oy = pinch.fy * view.w - my;
+  if (z <= 1.001) { view.ox = 0; view.oy = 0; }
+  clampView(); updateZoomBtn(); draw();
+}
+canvas.addEventListener('pointerdown', (ev) => {
+  if (ev.pointerType !== 'touch') return;
+  touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  if (touches.size === 2) pinchStart();
+}, true);
+document.addEventListener('pointermove', (ev) => {
+  if (!touches.has(ev.pointerId)) return;
+  touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  if (pinch && touches.size >= 2) { pinchMove(); ev.stopImmediatePropagation(); }
+}, true);
+const touchEnd = (ev) => {
+  if (!touches.has(ev.pointerId)) return;
+  touches.delete(ev.pointerId);
+  if (pinch) { ev.stopImmediatePropagation(); if (touches.size < 2) { pinch = null; M.pan = null; showInfo(); } }
+};
+document.addEventListener('pointerup', touchEnd, true);
+document.addEventListener('pointercancel', touchEnd, true);
 window.addEventListener('resize', () => { resize(); showInfo(); });
 const X = (x) => x * view.w;
 const Y = (y) => y * view.w;
@@ -496,16 +575,16 @@ const tokenR = () => Math.max(12, X(0.034));
 function toField(cx, cy, margin = 0) {
   const r = canvas.getBoundingClientRect();
   if (cx < r.left - margin || cx > r.right + margin || cy < r.top - margin || cy > r.bottom + margin) return null;
-  const x = Math.min(1, Math.max(0, (cx - r.left) / view.w));
-  const y = Math.min(L, Math.max(0, (cy - r.top) / view.w));
+  const x = Math.min(1, Math.max(0, (cx - r.left + view.ox) / view.w));
+  const y = Math.min(L, Math.max(0, (cy - r.top + view.oy) / view.w));
   return { x, y };
 }
 
 // ================= 描画 =================
 
 function draw() {
-  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-  drawTerrainBg(ctx, M.terrain, view.w, view.h, view.dpr);
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, -view.ox * view.dpr, -view.oy * view.dpr);
+  drawTerrainBg(ctx, M.terrain, view.cw, view.ch, view.dpr, view.z, view.ox, view.oy);
   ctx.fillStyle = 'rgba(255,84,112,0.06)'; ctx.fillRect(0, 0, view.w, Y(L * 0.5));
   ctx.fillStyle = 'rgba(104,239,189,0.06)'; ctx.fillRect(0, Y(L * 0.5), view.w, Y(L * 0.5));
   // 地形名(中央ラインの右端に薄く)
@@ -773,6 +852,63 @@ function drawLock(lk) {
   }
   ctx.restore();
 }
+
+// ================= ダメ計(今のロック関係で何サイクルで落ちるか) =================
+// 1サイクル = ロックしている全員が通常攻撃を1発ずつ当てる間(攻撃間隔 ATTACK_INTERVAL 秒)。射程内のユニットだけで数え、
+// 射程外のユニットが届いた場合と、戦術技を1回ずつ先に撃った場合も出す。数値はすべて推定
+function spHitOn(lk) {
+  const u = lk.def, sp = u.sp;
+  if (!sp || lk.dist > sp.reach) return 0;
+  const f = lk.from, t = lk.target;
+  const raw = sp.power * P.SP_DAMAGE_PER_POWER * fxMult(f.side, f.slot, 'sp');
+  if (lk.struct) return rd(raw * structMult(u.ptype, lk.defended) * fxMult(f.side, f.slot, 'struct'));
+  const tu = unitOf(t.side, t.slot);
+  return rd(raw * typeMult(u.ptype, tu.ptype) * fxMult(t.side, t.slot, 'guard'));
+}
+function calcHtml() {
+  draw(); // ロック関係を今の配置で計算し直す
+  const groups = new Map();
+  for (const lk of M.locks) {
+    if (!lk.target || !lk.per) continue;
+    const t = lk.target;
+    const key = lk.struct ? 's:' + t.key : `u:${t.side}:${t.slot}`;
+    if (!groups.has(key)) groups.set(key, { side: t.side, label: lk.label, struct: lk.struct, hp: lk.hp, list: [] });
+    groups.get(key).list.push(lk);
+  }
+  const sec = (v) => (v * P.ATTACK_INTERVAL).toFixed(1);
+  const card = (g) => {
+    const inR = g.list.filter((l) => l.inRange), out = g.list.filter((l) => !l.inRange);
+    const per = inR.reduce((a, l) => a + l.per, 0), all = g.list.reduce((a, l) => a + l.per, 0);
+    const sp = inR.reduce((a, l) => a + spHitOn(l), 0);
+    const cyc = (dmg, hp) => (hp <= 0 ? 0 : dmg > 0 ? Math.ceil(hp / dmg) : null);
+    const c1 = cyc(per, g.hp), c2 = cyc(per, Math.max(0, g.hp - sp)), c3 = cyc(all, g.hp);
+    const lines = [];
+    if (g.hp <= 0) lines.push('<div class="muted">撃破済み</div>');
+    else {
+      lines.push(per ? `<div>1サイクル <b>${per}</b>(射程内${inR.length}体) → <span class="big">${c1}サイクル</span>で${g.struct ? '破壊' : '撃破'}(約${sec(c1)}秒)</div>`
+        : '<div class="muted">射程内でロックしているユニットがいません</div>');
+      if (sp && per) lines.push(`<div>戦術技を1回ずつ先に撃つと(SP ${sp}) → <b>${c2}サイクル</b>(約${sec(c2)}秒)</div>`);
+      if (out.length) lines.push(`<div class="out">射程外の${out.length}体も届いたら 1サイクル ${all} → ${c3}サイクル(約${sec(c3)}秒)</div>`);
+    }
+    const at = g.list.map((l) => `${esc(l.def.msName)} <b>-${l.per}</b>${l.adv > 1 ? '(有利)' : l.adv < 1 ? '(不利)' : ''}${l.defended ? '(防衛中)' : ''}${l.inRange ? '' : ' <span class="out">射程外</span>'}${spHitOn(l) ? ` / SP -${spHitOn(l)}` : ''}`).join('<br>');
+    return `<div class="tg"><div class="hd"><span>${esc(g.label)}</span><span class="muted">${g.struct ? '耐久' : 'HP'} ${g.hp}</span></div>${lines.join('')}<div class="at">${at}</div></div>`;
+  };
+  const list = [...groups.values()];
+  const part = (side, title, cls) => {
+    const gs = list.filter((g) => g.side === side).sort((a, b) => (a.struct === b.struct ? 0 : a.struct ? 1 : -1));
+    return `<h2 class="${cls}">${title}</h2>` + (gs.length ? gs.map(card).join('') : '<div class="muted">ロックしているユニットがいません</div>');
+  };
+  return `<div class="row"><b>ダメ計(今のロック関係)</b><button id="calcClose">閉じる</button></div>`
+    + `<div class="muted">1サイクル = ロックしている全員が通常攻撃を1発ずつ当てる間(約${P.ATTACK_INTERVAL}秒)。発動中の効果込み。クリティカルとPLスキルは含みません。数値は推定です</div>`
+    + part(1, '自分の攻撃(相手へ)', 'mine') + part(0, '相手の攻撃(自分へ)', 'cpu');
+}
+function openCalc() {
+  const el = document.getElementById('calcSheet');
+  document.getElementById('calcInner').innerHTML = calcHtml();
+  el.style.display = 'flex';
+  document.getElementById('calcClose').onclick = () => { el.style.display = 'none'; };
+}
+document.getElementById('calcSheet').addEventListener('pointerdown', (e) => { if (e.target.id === 'calcSheet') e.currentTarget.style.display = 'none'; });
 
 // ================= スキルの発動(ダメージの表示のみ) =================
 // ユニットを長押し(PCは右クリック)するとメニューが出て、通常攻撃/戦術技(EB・SQ・UT)/MSアビリティ/PLスキルを選べる。
@@ -1094,7 +1230,7 @@ function placeDamageLabels(placed) {
       const cx = lb.sx + (lb.ex - lb.sx) * k + nx * off, cy = lb.sy + (lb.ey - lb.sy) * k + ny * off;
       const rc = { x: cx - w / 2, y: cy - h / 2, w, h };
       // 画面の外にはみ出すのは大きく減点
-      let score = (rc.x < 0 || rc.y < 0 || rc.x + w > view.w || rc.y + h > view.h) ? 1e6 : 0;
+      let score = (rc.x < view.ox || rc.y < view.oy || rc.x + w > view.ox + view.cw || rc.y + h > view.oy + view.ch) ? 1e6 : 0;
       for (const o of obs) score += rectOverlap(rc, o) * (o.wt || 1);
       // 同じ重なり具合なら、中点に近く矢印に近いほうを選ぶ
       score += Math.abs(off) * 0.6 + Math.abs(k - 0.5) * 8;
@@ -1222,7 +1358,7 @@ function refreshTrays() {
 
 function hitToken(cx, cy) {
   const r = canvas.getBoundingClientRect();
-  const px = cx - r.left, py = cy - r.top;
+  const px = cx - r.left + view.ox, py = cy - r.top + view.oy;
   let best = null, bestD = tokenR() + 10;
   for (let i = M.tokens.length - 1; i >= 0; i--) {
     const t = M.tokens[i];
@@ -1240,8 +1376,8 @@ function startDrag(ev, side, slot, from) {
   M.drag = {
     side, slot, from, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, active: false, pos: null,
     // 置いてあるユニットを掴んだときは、掴んだ点とユニット中心のずれを保つ
-    offX: from === 'token' ? r.left + X(t.x) - ev.clientX : 0,
-    offY: from === 'token' ? r.top + Y(t.y) - ev.clientY : (ev.pointerType === 'touch' ? -56 : 0),
+    offX: from === 'token' ? r.left + X(t.x) - view.ox - ev.clientX : 0,
+    offY: from === 'token' ? r.top + Y(t.y) - view.oy - ev.clientY : (ev.pointerType === 'touch' ? -56 : 0),
   };
   document.getElementById('ghost').style.backgroundImage = `url('${IMG(unitOf(side, slot).msNumber)}')`;
   // スマホ(タッチ)では、動かさずに少し長押ししたときだけ詳細を出す。動かすときに詳細が出て邪魔にならないように
@@ -1314,7 +1450,7 @@ function dragEnd(ev) {
 // 拠点/戦艦(本体と耐久ゲージのあたり)
 function hitStruct(cx, cy) {
   const r = canvas.getBoundingClientRect();
-  const px = cx - r.left, py = cy - r.top;
+  const px = cx - r.left + view.ox, py = cy - r.top + view.oy;
   // 残り時間(少し広めに当たり判定)
   const tr = timerRect();
   if (px >= tr.x - 8 && px <= tr.x + tr.w + 8 && py >= tr.y - 12 && py <= tr.y + tr.h + 12) return TIMER;
@@ -1442,22 +1578,37 @@ document.addEventListener('keydown', (ev) => {
 });
 
 canvas.addEventListener('pointerdown', (ev) => {
-  if (M.drag || M.hpDrag) return;
+  if (pinch || M.drag || M.hpDrag) return;
   const t = hitToken(ev.clientX, ev.clientY);
   if (t) { startDrag(ev, t.side, t.slot, 'token'); return; }
   const st = hitStruct(ev.clientX, ev.clientY);
   if (st) { startHpDrag(ev, st); return; }
-  // 何もない所をタップしたら選択を外す
-  M.sel = null; M.selTac = null; refreshTrays(); draw(); showInfo();
+  // 何もない所: 拡大中はドラッグで表示を動かす。動かさずに離したら選択を外す
+  M.pan = { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, ox: view.ox, oy: view.oy, moved: false };
 });
+function panMove(ev) {
+  const p = M.pan;
+  if (!p || ev.pointerId !== p.id) return false;
+  const dx = ev.clientX - p.x0, dy = ev.clientY - p.y0;
+  if (!p.moved && Math.hypot(dx, dy) > 6) p.moved = true;
+  if (p.moved && view.z > 1) { view.ox = p.ox - dx; view.oy = p.oy - dy; clampView(); draw(); }
+  return true;
+}
+function panEnd(ev) {
+  const p = M.pan;
+  if (!p || ev.pointerId !== p.id) return false;
+  M.pan = null;
+  if (!p.moved) { M.sel = null; M.selTac = null; refreshTrays(); draw(); showInfo(); }
+  return true;
+}
 // PCは右クリックで発動メニュー
 canvas.addEventListener('contextmenu', (ev) => {
   ev.preventDefault();
   const t = hitToken(ev.clientX, ev.clientY);
   if (t) openUnitMenu(t, ev.clientX, ev.clientY);
 });
-document.addEventListener('pointermove', (ev) => { if (!hpDragMove(ev)) dragMove(ev); });
-document.addEventListener('pointerup', (ev) => { if (!hpDragEnd(ev)) dragEnd(ev); });
+document.addEventListener('pointermove', (ev) => { if (!panMove(ev) && !hpDragMove(ev)) dragMove(ev); });
+document.addEventListener('pointerup', (ev) => { if (!panEnd(ev) && !hpDragEnd(ev)) dragEnd(ev); });
 document.addEventListener('pointercancel', (ev) => {
   if (M.hpDrag && ev.pointerId === M.hpDrag.id) { clearTimeout(M.hpDrag.timer); M.hpDrag = null; save(); draw(); return; }
   if (!M.drag || ev.pointerId !== M.drag.id) return;
@@ -1731,7 +1882,7 @@ function finishInfo(el, u, t, side, slot, html) {
   el.innerHTML = html;
   el.scrollTop = 0;
   // 戦場の左右のうち、ユニットがいない側の半分に縦長で重ねる。未配置のカードは手札の位置の反対側
-  const onRight = t ? t.x < 0.5 : slot <= 2;
+  const onRight = t ? X(t.x) - view.ox < view.cw / 2 : slot <= 2;
   el.className = (side === 0 ? 'mine' : 'cpu') + (onRight ? ' right' : ' left');
   placeInfo(el, onRight);
   el.style.display = 'block';
@@ -1910,6 +2061,8 @@ function setToggle(id, on) { document.getElementById(id).classList.toggle('on', 
   const setLabelBtn = () => { const b = document.getElementById('nameBtn'); b.textContent = LABEL_TXT[M.label]; b.classList.toggle('on', M.label !== 'none'); };
   setLabelBtn();
   setToggle('lockBtn', M.showLock);
+  document.getElementById('calcBtn').onclick = openCalc;
+  document.getElementById('zoomReset').onclick = () => setZoom(1, 0, 0);
   document.getElementById('lockBtn').onclick = () => { M.showLock = !M.showLock; setToggle('lockBtn', M.showLock); save(); draw(); };
   // 名前とゲージ → 名前だけ → なし の順に切り替え
   document.getElementById('nameBtn').onclick = () => { M.label = { full: 'name', name: 'none', none: 'full' }[M.label]; setLabelBtn(); save(); draw(); };
