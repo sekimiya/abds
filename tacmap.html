@@ -403,6 +403,7 @@ body.desk canvas#field { cursor: default; }
     <li>ロックの矢印の途中の数字は、狙っている相手への1発のダメージ(推定)です。黄色は相性有利、灰色は不利。詳細の上部にも武器ごと・戦術技の対ユニット/対拠点ダメージ、ロックの欄に撃破まで何発かが出ます。</li>
     <li>戦場のユニットを<b>長押し</b>(PCは右クリック)するとメニューが出ます。「詳細を見る」のほか、通常攻撃・戦術技(EB/SQUAD SP/UNITED SP)・MSアビリティ・PLスキルを<b>発動</b>できます。射程と当たる相手、1発のダメージ(推定)が戦場に出ます。拠点の耐久は減らないので、必要なら自分でドラッグして減らしてください。</li>
     <li>誘導(ターゲットを自身に集める)や隠密(ロックオンされない)のスキルを発動すると、ロック先が選び直されます。</li>
+    <li><b>分身・増援・デコイ</b>を呼び出す技(戦術技・EB・MSアビリティなど)を発動すると、呼び出したユニットが呼び出し元の周りに小さめの駒で出ます(左上に 分/増/デ)。ふつうのユニットと同じくロックし合い、ドラッグで動かせます。戦場の外に出すか長押しメニューの「消す」で消え、呼び出し元を手札に戻すと一緒に消えます。MSアビリティは発動するたびに1回分ずつ上限まで増え、戦術技は発動し直すと出し直します。能力は推定(分身/増援は呼び出し元の4割、機動力はそのまま。デコイは攻撃せずHPは2割)です。</li>
     <li>発動した効果には「発動中 ON/OFF」があり、下の欄かユニットのメニューで切り替えられます。OFFにするとダメージとロックに掛かりません。下の欄は<b>しまう</b>か<b>左右にフリック</b>で、戦場の端の光る帯にできます(欄があった高さに、フリックした向きの端に出ます)。帯をタップすると開きます。</li>
     <li>攻撃力アップなどの効果はユニットに紫の点線(弱体は灰色)が付き、ロックのダメージにも掛かります。下の欄に、効果時間中に通常攻撃で与えるダメージの合計(効果なしとの差)が出ます。「消す」で効果を外します。</li>
     <li>ユニットの右上の<b>左/右</b>は所属コートです。ロックは同じコートの敵ユニットにだけ向きます。置いた位置で決まり、詳細の「所属コート」で切り替えられます(切り替えると黄色)。</li>
@@ -469,8 +470,104 @@ function save() {
   } catch { /* プライベートモードなど */ }
 }
 
-const unitOf = (side, slot) => M.units[side].find((u) => u.slot === slot) || null;
+const isSummonSlot = (slot) => typeof slot === 'string' && slot[0] === 'S';
+const unitOf = (side, slot) => (isSummonSlot(slot) ? summonUnit(side, slot) : M.units[side].find((u) => u.slot === slot) || null);
 const tokenOf = (side, slot) => M.tokens.find((t) => t.side === side && t.slot === slot) || null;
+
+// ---- スキルで呼び出すユニット(分身・増援・デコイ) ----
+// 駒は M.tokens に slot 'S1','S2'… で入り、sm に { owner(呼び出し元の slot), kind, ptype, src(技 id) } を持つ。
+// 能力はバトルシミュと同じ推定: 分身/増援 = 呼び出し元の SUMMON_STAT 倍(機動力はそのまま)、デコイ = 攻撃なし・HPは DECOY_HP 倍
+const SUMMON_JA = { clone: '分身', summon: '増援', decoy: 'デコイ' };
+const summonCache = new WeakMap(); // 呼び出し元の unit → Map(key → def)
+function summonUnit(side, slot) {
+  const t = M.tokens.find((x) => x.side === side && x.slot === slot);
+  if (!t || !t.sm) return null;
+  const owner = M.units[side].find((u) => u.slot === t.sm.owner);
+  // 呼び出し元が手札に戻ったら消える(pruneSummons で駒も消す)
+  if (!owner || !M.tokens.some((x) => x.side === side && x.slot === t.sm.owner)) return null;
+  if (!summonCache.has(owner)) summonCache.set(owner, new Map());
+  const cache = summonCache.get(owner), key = `${slot}:${t.sm.kind}:${t.sm.ptype}`;
+  if (!cache.has(key)) {
+    const decoy = t.sm.kind === 'decoy', k = P.SUMMON_STAT, st = owner.stats;
+    const stats = decoy
+      ? { mobility: 0, ranged: 0, melee: 0, hp: Math.max(1, Math.round(st.hp * P.DECOY_HP)) }
+      : { mobility: st.mobility, ranged: Math.round(st.ranged * k), melee: Math.round(st.melee * k), hp: Math.max(1, Math.round(st.hp * k)) };
+    const tag = SUMMON_JA[t.sm.kind] + (t.sm.kind === 'summon' ? `[${t.sm.ptype}]` : '');
+    cache.set(key, {
+      slot, summon: t.sm.kind, decoy, owner, tag, msNumber: owner.msNumber, msName: `${owner.msName}(${SUMMON_JA[t.sm.kind]})`, plName: tag, plNumber: '',
+      ptype: t.sm.ptype, cost: 0, stats, terrainRank: owner.terrainRank, weapons: decoy ? [] : owner.weapons, ability: null, sp: null, skill: null,
+    });
+  }
+  return cache.get(key);
+}
+// 呼び出し元がいなくなった駒と、それに付いた効果を消す
+function pruneSummons() {
+  const gone = M.tokens.filter((t) => t.sm && !summonUnit(t.side, t.slot));
+  if (!gone.length) return;
+  M.tokens = M.tokens.filter((t) => !gone.includes(t));
+  for (const t of gone) {
+    M.hiddenUnits && M.hiddenUnits.delete(t.side + ':' + t.slot);
+    if (M.sel && M.sel.side === t.side && M.sel.slot === t.slot) M.sel = null;
+  }
+  removeSummonFx(gone);
+}
+function removeSummonFx(gone) {
+  if (!M.fx) return;
+  const hit = (side, slot) => gone.some((t) => t.side === side && t.slot === slot);
+  for (const f of M.fx) f.buffs = f.buffs.filter((b) => !hit(b.side, b.slot));
+  M.fx = M.fx.filter((f) => !hit(f.owner.side, f.owner.slot) && (f.buffs.length || f.mode === 'MANUAL'));
+  if (M.preview && hit(M.preview.owner.side, M.preview.owner.slot)) M.preview = null;
+}
+// 技の効果文から呼び出すユニットを読む: { list:[{kind, ptype, n}], cap, perUse }
+//   「デコイを3体配置」「分身9体」「殲滅タイプの味方ユニットを3機呼び出す」「殲滅タイプと防衛タイプの味方ユニット」「殲滅タイプの増援」
+//   MSアビリティは1回の発動ごとに出して上限まで増える(perUse)。戦術技/EBなどは発動し直すと出し直す
+function summonSpec(u, id) {
+  let desc = '';
+  if (id === 'AB') desc = (u.ability && u.ability.description) || '';
+  else if (['SP', 'EB', 'SQ', 'UT'].includes(id)) { const s = u.sp && spSrcOf(u, id); desc = (s && s.description) || ''; }
+  else return null;
+  const list = [];
+  let m;
+  if ((m = desc.match(/デコイを(\d+)[体基機]配置/))) list.push({ kind: 'decoy', ptype: '防衛', n: +m[1] });
+  if ((m = desc.match(/分身(\d+)[体機]/))) list.push({ kind: 'clone', ptype: u.ptype, n: +m[1] });
+  // 「呼び出す/呼び出し」の前だけを見る(「呼び出した味方ユニットの〜」は数えない)
+  for (const sent of desc.split('。')) {
+    const v = sent.search(/呼び出(?:す|し(?!た))/);
+    if (v < 0) continue;
+    const head = sent.slice(0, v);
+    const re = /(殲滅|制圧|防衛)タイプ(?:と(殲滅|制圧|防衛)タイプ)?の(?:味方ユニット|増援)を?(?:(\d+)機)?/g;
+    while ((m = re.exec(head))) {
+      list.push({ kind: 'summon', ptype: m[1], n: m[3] ? +m[3] : 1 });
+      if (m[2]) list.push({ kind: 'summon', ptype: m[2], n: 1 });
+    }
+  }
+  // 説明文が読めなくても、MSアビリティの名前が「増援[殲滅]」なら1体
+  if (!list.length && id === 'AB' && u.ability && (m = String(u.ability.name).match(/増援\[(殲滅|制圧|防衛)/))) list.push({ kind: 'summon', ptype: m[1], n: 1 });
+  if (!list.length) return null;
+  const cap = (m = desc.match(/上限(\d+)(?:ユニット|体|基|機)/)) ? +m[1] : null;
+  return { list, cap, perUse: id === 'AB' };
+}
+// 呼び出し元の周り(相手の方向から順に)に置く。出した数と、上限で出せなかったかを返す
+function spawnSummons(t, id, spec) {
+  const mineOf = () => M.tokens.filter((x) => x.sm && x.side === t.side && x.sm.owner === t.slot && x.sm.src === id);
+  if (!spec.perUse) { const old = mineOf(); M.tokens = M.tokens.filter((x) => !old.includes(x)); removeSummonFx(old); }
+  let seq = M.tokens.reduce((a, x) => (isSummonSlot(x.slot) ? Math.max(a, +x.slot.slice(1) || 0) : a), 0);
+  const want = spec.list.flatMap((s) => Array.from({ length: s.n }, () => s));
+  const room = spec.cap ? Math.max(0, spec.cap - mineOf().length) : want.length;
+  const add = want.slice(0, room);
+  const all = M.tokens.filter((x) => x.sm && x.side === t.side && x.sm.owner === t.slot).length;
+  const step = (tokenR() * 0.72 * 2.3) / view.w; // 隣どうしが重ならない間隔(戦場の幅1あたり)
+  const fwd = t.side === 0 ? -Math.PI / 2 : Math.PI / 2;
+  add.forEach((s, i) => {
+    const j = all + i, ring = Math.floor(j / 8), k = j % 8;
+    const r = step * (1.6 + ring * 1.1);
+    const ang = fwd + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 4) + ring * (Math.PI / 8);
+    const x = Math.min(0.97, Math.max(0.03, t.x + Math.cos(ang) * r));
+    const y = Math.min(L - 0.02, Math.max(0.02, t.y + Math.sin(ang) * r));
+    M.tokens.push({ side: t.side, slot: 'S' + ++seq, x: +x.toFixed(4), y: +y.toFixed(4), lane: laneOf(t), sm: { owner: t.slot, kind: s.kind, ptype: s.ptype, src: id } });
+  });
+  return { n: add.length, full: add.length < want.length, cap: spec.cap };
+}
 const isSel = (side, slot) => M.sel && M.sel.side === side && M.sel.slot === slot;
 const rangeOf = (reach) => (reach - P.RANGE_BASE) / P.RANGE_UNIT;   // 盤面の距離 → カードの射程値
 
@@ -570,7 +667,8 @@ function rebuild(side) {
   // SQゲージ/EBレベルは、デッキでSQリンク/EBリンクが成立しているときだけ出す
   M.deckFlags[side] = { sq: !!(built && built.sq), eb: !!(built && built.eb) };
   if (typeof renderGauges === 'function' && document.getElementById('gauge' + side)) renderGauges();
-  M.tokens = M.tokens.filter((t) => t.side !== side || unitOf(side, t.slot));
+  M.tokens = M.tokens.filter((t) => t.side !== side || t.sm || unitOf(side, t.slot));
+  M.tokens = M.tokens.filter((t) => t.side !== side || !t.sm || unitOf(side, t.slot)); // 呼び出し元がデッキから外れたら消す
   if (M.sel && M.sel.side === side && !unitOf(side, M.sel.slot)) M.sel = null;
   // デッキを変えたら、その側が関わるスキルの効果と表示は消す
   if (M.fx) M.fx = M.fx.filter((f) => f.owner.side !== side && !f.buffs.some((b) => b.side === side));
@@ -773,7 +871,8 @@ function drawStruct(s) {
 const WEAPON_COL = { main: '255,77,77', sub: '77,163,255' };
 function drawRanges(t) {
   const u = unitOf(t.side, t.slot);
-  if (!u) return;
+  if (!u || !u.weapons.length) return; // デコイは武装なし
+  if (u.summon && !isSel(t.side, t.slot)) return; // 呼び出したユニットの射程は選んだときだけ(数が多いので)
   const sel = isSel(t.side, t.slot);
   const x = X(t.x), y = Y(t.y);
   ctx.save();
@@ -864,12 +963,14 @@ function computeLocks(placed) {
     summons: [],
     units: placed.filter((t) => t.side === side && unitOf(side, t.slot)).map((t) => {
       const lane = laneOf(t);
-      return { side, x: t.x, y: t.y, def: unitOf(side, t.slot), buffs: fxBuffs(side, t.slot), state: 'field', lane, defendLane: lane, tok: t };
+      const def = unitOf(side, t.slot);
+      return { side, x: t.x, y: t.y, def, decoy: !!def.decoy, summon: !!def.summon, buffs: fxBuffs(side, t.slot), state: 'field', lane, defendLane: lane, tok: t };
     }),
   }));
   const st = { structs, sides };
   const out = [];
   for (const side of [0, 1]) for (const u of sides[side].units) {
+    if (u.decoy) continue; // デコイは攻撃しない(狙われるだけ)
     // ロックは同じコートの敵ユニットにだけ向ける(左のコートから右のコートのユニットは狙わない。逆も同じ)
     const laneSt = { structs, sides: sides.map((sd, i) => (i === side ? sd : { ...sd, units: sd.units.filter((e) => e.lane === u.lane) })) };
     const tg = E.chooseTarget(laneSt, u);
@@ -1278,7 +1379,7 @@ function fieldState() {
   });
   const sides = [0, 1].map((side) => ({
     summons: [],
-    units: placed.filter((t) => t.side === side).map((t) => ({ side, x: t.x, y: t.y, def: unitOf(side, t.slot), buffs: fxBuffs(side, t.slot), state: 'field', lane: laneOf(t), defendLane: laneOf(t), tok: t })),
+    units: placed.filter((t) => t.side === side).map((t) => { const def = unitOf(side, t.slot); return { side, x: t.x, y: t.y, def, decoy: !!def.decoy, summon: !!def.summon, buffs: fxBuffs(side, t.slot), state: 'field', lane: laneOf(t), defendLane: laneOf(t), tok: t }; }),
   }));
   return { structs, sides };
 }
@@ -1307,7 +1408,8 @@ function openUnitMenu(t, x, y) {
     + `<button data-act="info">詳細を見る</button>`
     + `<button data-act="hideone">${unitHidden(t) ? 'このユニットの表示を戻す' : 'このユニットの表示を隠す(アイコンだけ)'}</button>`
     + `<button data-act="hideall">${M.hideAll ? '全ての表示を戻す' : '全ての表示を一時的に隠す'}</button>`
-    + skillItems(u).map((it) => { const note = gaugeNote(t.side, u, it.id); return `<button data-act="${it.id}" style="border-left:3px solid ${it.col}${note ? ';opacity:.6' : ''}">${esc(it.label)}${note ? `<small style="color:#ff8a9b">${esc(note)}</small>` : ''}</button>`; }).join('')
+    + (u.summon ? `<button data-act="rmsummon" class="danger">この${esc(SUMMON_JA[u.summon])}を消す</button>` : '')
+    + skillItems(u).filter((it) => !(u.decoy && it.id === 'normal')).map((it) => { const note = gaugeNote(t.side, u, it.id); return `<button data-act="${it.id}" style="border-left:3px solid ${it.col}${note ? ';opacity:.6' : ''}">${esc(it.label)}${note ? `<small style="color:#ff8a9b">${esc(note)}</small>` : ''}</button>`; }).join('')
     + mine.map((f) => `<button data-act="tg:${esc(f.id)}" style="border-left:3px solid ${f.on !== false ? '#68efbd' : '#55606d'}">発動中 ${f.on !== false ? 'ON' : 'OFF'}: ${esc(f.name)}</button>`).join('')
     + (mine.length ? `<button data-act="clearfx" class="danger">このユニットの効果を消す(${mine.length})</button>` : '')
     + `<button data-act="cancel">やめる</button>`;
@@ -1317,6 +1419,11 @@ function openUnitMenu(t, x, y) {
     if (a === 'info') { M.sel = { side: t.side, slot: t.slot }; M.selTac = null; refreshTrays(); draw(); showInfo(); return; }
     if (a === 'hideall') { setHideAll(!M.hideAll); return; }
     if (a === 'hideone') { setUnitHidden(t, !unitHidden(t)); return; }
+    if (a === 'rmsummon') {
+      M.tokens = M.tokens.filter((x) => x !== t); removeSummonFx([t]);
+      M.hiddenUnits.delete(t.side + ':' + t.slot); if (isSel(t.side, t.slot)) M.sel = null;
+      save(); updateShowAllBtn(); renderFxPanel(); draw(); showInfo(); return;
+    }
     if (a.startsWith('tg:')) { const f = M.fx.find((x) => x.id === a.slice(3)); if (f) f.on = f.on === false; renderFxPanel(); draw(); showInfo(); return; }
     if (a === 'clearfx') { M.fx = M.fx.filter((f) => !mine.includes(f)); M.preview = null; renderFxPanel(); draw(); showInfo(); return; }
     if (a !== 'cancel') activateSkill(t, a);
@@ -1355,7 +1462,8 @@ document.addEventListener('pointerdown', (ev) => {
 
 // 効果の対象(エンジンの scopeOf の範囲を戦術マップの駒に当てはめる)
 function scopeUnits(scope, me, hits, st) {
-  const own = st.sides[me.side].units, foe = st.sides[1 - me.side].units;
+  // デコイは効果の対象に含まれない
+  const own = st.sides[me.side].units.filter((x) => !x.decoy), foe = st.sides[1 - me.side].units.filter((x) => !x.decoy);
   const near = P.SP_AREA_RADIUS * 1.5;
   if (scope === 'self') return [me];
   if (scope === 'allies') return own;
@@ -1490,11 +1598,20 @@ function activateSkill(t, id, quiet) {
   M.fx = M.fx.filter((f) => f.id !== fxId);
   if (buffs.length) M.fx.push({ id: fxId, owner: { side: t.side, slot: t.slot }, name, mode: id, dur: fxDur, buffs, on: true });
   if (quiet) { draw(); renderFxPanel(); return buffs.length; }
+  // 分身・増援・デコイを呼び出す技なら、呼び出し元の周りに駒を出す
+  const spec = summonSpec(u, id);
+  let summoned = null;
+  if (spec) { summoned = spawnSummons(t, id, spec); save(); }
   // 届かなかったときは、一番近い相手までの距離を出す
   let nearest = null;
   if (!hits.length && reach) for (const x of foes.concat(structs)) { const d = dist(x); if (!nearest || d < nearest.d) nearest = { d, label: x.isStruct ? (x.side === 0 ? '自分の' : '相手の') + x.label : x.def.msName }; }
   M.fxStowed = false; // 発動した結果を見せるため、しまっていても開く(保存はそのまま)
-  M.preview = { owner: { side: t.side, slot: t.slot }, mode: id, name, reach, hits, nearest, fxId: buffs.length ? fxId : null, ability: id === 'AB' && !u.ability.damage && !buffs.length ? u.ability.description : '' };
+  const smText = !summoned ? '' : summoned.n
+    ? `${[...new Set(spec.list.map((s) => SUMMON_JA[s.kind] + (s.kind === 'summon' ? `[${s.ptype}]` : '')))].join('・')}を${summoned.n}体出しました${summoned.full ? `(上限${summoned.cap}体まで)` : ''}`
+    : `上限(${summoned.cap}体)まで出ています`;
+  M.preview = { owner: { side: t.side, slot: t.slot }, mode: id, name, reach, hits, nearest, fxId: buffs.length ? fxId : null, summoned: smText,
+    ability: id === 'AB' && !u.ability.damage && !buffs.length && !summoned ? u.ability.description : '' };
+  refreshTrays();
   M.sel = null; hideInfo();
   draw(); renderFxPanel();
   return buffs.length;
@@ -1588,7 +1705,8 @@ function renderFxPanel() {
     const col = pv.mode === 'normal' ? '#fff' : pv.mode === 'PL' ? '#7fd4ff' : MODE_COL[pv.mode];
     lines.push(`<div class="fh"><b style="color:${col}">${esc(pv.name)}</b> <span class="muted">${esc(u ? u.msName : '')}</span></div>`);
     if (pv.hits.length) lines.push('<div>' + pv.hits.map((h) => `${esc(h.label)} <b class="dmgv">-${h.per}</b>`).join(' / ') + '</div>');
-    else if (pv.mode !== 'PL' && !(pv.mode === 'AB' && !(u && u.ability && u.ability.damage))) lines.push(`<div class="muted">射程内に相手がいません${pv.nearest ? `(射程${Math.round(rangeOf(pv.reach))}、一番近い ${esc(pv.nearest.label)} は射程${Math.max(0, rangeOf(pv.nearest.d)).toFixed(1)}相当)` : ''}</div>`);
+    else if (pv.mode !== 'PL' && !(pv.mode === 'AB' && !(u && u.ability && u.ability.damage)) && !pv.summoned) lines.push(`<div class="muted">射程内に相手がいません${pv.nearest ? `(射程${Math.round(rangeOf(pv.reach))}、一番近い ${esc(pv.nearest.label)} は射程${Math.max(0, rangeOf(pv.nearest.d)).toFixed(1)}相当)` : ''}</div>`);
+    if (pv.summoned) lines.push(`<div>${esc(pv.summoned)} <span class="muted">(能力は推定。ドラッグで動かせ、戦場の外に出すと消えます)</span></div>`);
     if (pv.ability) lines.push(`<div class="muted">${esc(pv.ability)}</div>`);
   }
   // 発動中の効果と、効果時間中の通常攻撃のダメージ(効果は1行ずつ。ダメージはそのユニットにかかっている効果すべて込み)
@@ -1599,7 +1717,7 @@ function renderFxPanel() {
     const parts = [];
     for (const [k, bs] of byUnit) {
       const [sd, slRaw] = k.split(':');
-      const sl = slRaw === 'structs' ? 'structs' : +slRaw;
+      const sl = slRaw === 'structs' || isSummonSlot(slRaw) ? slRaw : +slRaw;
       if (sl === 'structs') { parts.push(`<span class="fu">${+sd === 0 ? '自分' : '相手'}の拠点/戦艦 ${bs.map((b) => `被ダメx${b.mult.toFixed(2)}`).join(' ')}</span>`); continue; }
       const bu = unitOf(+sd, sl);
       if (!bu) continue;
@@ -1687,9 +1805,9 @@ function labelObstacles(placed) {
   for (const t of placed) {
     const u = unitOf(t.side, t.slot);
     if (!u) continue;
-    const x = X(t.x), y = Y(t.y), rr = r + 7;
+    const tr = u.summon ? summonR() : r, x = X(t.x), y = Y(t.y), rr = tr + 7;
     obs.push({ x: x - rr, y: y - rr, w: rr * 2, h: rr * 2, wt: 3 }); // アイコンに乗るのは強く避ける
-    if (!t.dragging) { const lr = tokenLabelRect(u, x, y + r + 5); if (lr) obs.push(lr); }
+    if (!t.dragging && (!u.summon || summonLabelShown(t))) { const lr = tokenLabelRect(u, x, y + tr + 5); if (lr) obs.push(lr); }
   }
   for (const s of STRUCTS) {
     const p = structPos(s);
@@ -1784,6 +1902,7 @@ function drawTokenLabel(u, x, y) {
 function drawToken(t) {
   const u = unitOf(t.side, t.slot);
   if (!u) return;
+  if (u.summon) { drawSummonToken(t, u); return; }
   const x = X(t.x), y = Y(t.y), r = tokenR();
   const im = img(u.msNumber);
   ctx.save();
@@ -1815,6 +1934,39 @@ function drawToken(t) {
     ctx.fillText(lane === 0 ? '左' : '右', x + r * 0.8, y - r * 0.8 + 0.5);
   }
   if (M.label !== 'none' && !t.dragging && !M.hideAll && !unitHidden(t)) drawTokenLabel(u, x, y + r + 5);
+  ctx.restore();
+}
+// 呼び出したユニット: 小さめで半透明、点線の縁。左上に 分/増/デ。名前とゲージは選んだときだけ
+const summonR = () => tokenR() * 0.72;
+const summonLabelShown = (t) => M.label !== 'none' && !t.dragging && !M.hideAll && !unitHidden(t) && isSel(t.side, t.slot);
+function drawSummonToken(t, u) {
+  const x = X(t.x), y = Y(t.y), r = summonR();
+  const im = img(u.msNumber);
+  ctx.save();
+  ctx.globalAlpha = u.decoy ? 0.55 : 0.8;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.closePath();
+  ctx.fillStyle = '#000'; ctx.fill();
+  if (im.complete && im.naturalWidth && !u.decoy) {
+    ctx.save(); ctx.clip();
+    const iw = im.naturalWidth;
+    ctx.drawImage(im, iw * 0.15, im.naturalHeight * 0.12, iw * 0.7, iw * 0.7, x - r, y - r, r * 2, r * 2);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 2; ctx.strokeStyle = SIDE_COL[t.side]; ctx.setLineDash([4, 3]);
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.lineWidth = 1.5; ctx.strokeStyle = TYPE_COLOR[u.ptype];
+  ctx.beginPath(); ctx.arc(x, y, r + 2.5, 0, Math.PI * 2); ctx.stroke();
+  if (isSel(t.side, t.slot) || t.dragging) {
+    ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r + 6, 0, Math.PI * 2); ctx.stroke();
+  }
+  const bx = x - r * 0.85, by = y - r * 0.85;
+  ctx.fillStyle = 'rgba(0,0,0,.85)'; ctx.beginPath(); ctx.arc(bx, by, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = SIDE_COL[t.side]; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(SUMMON_JA[u.summon][0], bx, by + 0.5);
+  if (summonLabelShown(t)) drawTokenLabel(u, x, y + r + 5);
   ctx.restore();
 }
 
@@ -1928,12 +2080,16 @@ function dragEnd(ev) {
     const prev = tokenOf(d.side, d.slot);
     const lane = pos && prev && (prev.x < 0.5) === (pos.x < 0.5) ? laneOf(prev) : pos && pos.x < 0.5 ? 0 : 1;
     M.tokens = M.tokens.filter((t) => !(t.side === d.side && t.slot === d.slot));
-    if (pos) M.tokens.push({ side: d.side, slot: d.slot, x: +pos.x.toFixed(4), y: +pos.y.toFixed(4), lane });
+    if (pos) M.tokens.push({ side: d.side, slot: d.slot, x: +pos.x.toFixed(4), y: +pos.y.toFixed(4), lane, ...(prev && prev.sm ? { sm: prev.sm } : {}) });
     else if (isSel(d.side, d.slot)) M.sel = null;
     // 新しく出したらコストを払い、手札に戻したら返す(置いたまま動かしただけなら変わらない)
     if (pos && !wasPlaced) adjustCost(d.side, -cost);
     if (!pos && wasPlaced) adjustCost(d.side, cost);
+    // 呼び出したユニットを戦場の外に出したら消す。呼び出し元を手札に戻したら、呼び出したユニットも消す
+    if (!pos && prev && prev.sm) removeSummonFx([prev]);
+    pruneSummons();
     save();
+    renderFxPanel();
   }
   refreshTrays(); draw(); showInfo();
 }
@@ -2073,9 +2229,12 @@ document.addEventListener('keydown', (ev) => {
     const u = unitOf(side, slot);
     if (u && tokenOf(side, slot)) {
       ev.preventDefault();
+      const prev = tokenOf(side, slot);
       M.tokens = M.tokens.filter((t) => !(t.side === side && t.slot === slot));
       adjustCost(side, u.cost);
-      M.sel = null; save(); refreshTrays(); draw(); showInfo();
+      if (prev.sm) removeSummonFx([prev]);
+      pruneSummons();
+      M.sel = null; save(); refreshTrays(); draw(); showInfo(); renderFxPanel();
     }
   }
 });
@@ -2239,7 +2398,16 @@ function showInfo() {
   // 別のユニットを選んだらユニット詳細から始める。右下のPLカードをタップするとパイロット詳細に切り替わる
   const key = side + ':' + slot;
   if (M.infoKey !== key) { M.infoKey = key; M.infoMode = 'unit'; }
-  if (M.infoMode === 'pilot') { finishInfo(el, u, t, side, slot, pilotInfoHtml(u, t, side, sec)); return; }
+  if (M.infoMode === 'pilot' && !u.summon) { finishInfo(el, u, t, side, slot, pilotInfoHtml(u, t, side, sec)); return; }
+  if (u.summon) {
+    // 呼び出したユニット: 合計ステータス(推定)と射程・ダメージ、呼び出し元
+    parts.push(`<div class="infotop">${statsHtml(u.stats, GAUGE_MAX, 'total')}${u.decoy ? '' : rangesHtml(u) + damageHtml(u)}</div>`);
+    parts.push(`<div class="head"><b>${esc(u.msName)}</b><br><span class="muted">${esc(u.tag)}</span><br>
+      <span class="tp tp-${esc(u.ptype)}">${esc(u.ptype)}</span> ${side === 0 ? '自分' : '相手'}</div>`);
+    parts.push(sec('呼び出し元', `${esc(u.owner.msName)}<br><span class="muted">${u.decoy
+      ? `攻撃しない。HPは呼び出し元の${P.DECOY_HP * 10}割(推定)。ユニット扱いでロックオンされ、効果の対象には含まれない`
+      : `能力は呼び出し元の${P.SUMMON_STAT * 10}割(機動力はそのまま、推定)。武装は呼び出し元と同じ`}。長押しメニューの「消す」か、戦場の外にドラッグで消えます</span>`));
+  } else {
   // ユニット(MS)カードを詳細の幅いっぱいに出し、PLカードはその右下に小さく重ねる
   parts.push(infoTopHtml(u, u.msNumber, u.plNumber, 'PL'));
   parts.push(`
@@ -2265,6 +2433,7 @@ function showInfo() {
   const k = u.skill;
   if (k) {
     parts.push(sec('PLスキル', `${esc(k.name)}${k.isEB ? ' [EB]' : ''}${k.isSQ ? ' [SQ]' : ''}<br><span class="muted">条件: ${esc(k.triggerText || '-')}<br>効果: ${esc(k.effectText || '-')}${k.rushText ? '<br>SQUAD RUSH中: ' + esc(k.rushText) : ''}</span>`));
+  }
   }
   if (t) {
     // ロック先と、この機体をロックしている敵
@@ -2390,7 +2559,8 @@ function finishInfo(el, u, t, side, slot, html) {
   el.className = (side === 0 ? 'mine' : 'cpu') + (onRight ? ' right' : ' left');
   placeInfo(el, onRight);
   el.style.display = 'block';
-  document.getElementById('infoCardSub').onclick = () => { M.infoMode = M.infoMode === 'pilot' ? 'unit' : 'pilot'; showInfo(); };
+  const sub = document.getElementById('infoCardSub');
+  if (sub) sub.onclick = () => { M.infoMode = M.infoMode === 'pilot' ? 'unit' : 'pilot'; showInfo(); };
   el.querySelectorAll('[data-lane]').forEach((b) => { b.onclick = () => {
     if (!t) return;
     t.lane = +b.dataset.lane; save(); draw(); showInfo();
