@@ -71,6 +71,12 @@ a { color: var(--mine); }
 .pc .nm { position: absolute; left: 0; right: 0; bottom: 0; font-size: 9px; padding: 0 3px; background: rgba(0,0,0,.7); color: #7fd4ff;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pc.empty { background: var(--panel); cursor: default; }
+/* バッジ: 自バフ(紫)/他バフ(水色)/全バフ(金)/スタン(黄)。ユニットはカード名の上、パイロットは左上 */
+.bdg { position: absolute; left: 2px; bottom: 14px; display: flex; gap: 2px; pointer-events: none; }
+.pc .bdg { bottom: auto; top: 2px; }
+.bdg i { font-style: normal; font-size: 8.5px; font-weight: 800; line-height: 11px; padding: 0 3px; border-radius: 3px; color: #10141a; box-shadow: 0 0 0 1px rgba(0,0,0,.6); }
+.bdg .b-self { background: #c9a6ff; } .bdg .b-near { background: #7fd4ff; } .bdg .b-all { background: #ffd54a; }
+.bdg .b-stun { background: #fff27a; color: #3a2a00; border: 1px solid #b08800; line-height: 9px; }
 .tcol.placed .pc { opacity: .45; }
 .tcol.sel .pc { border-color: var(--gold) !important; }
 /* 縦が狭い画面では戦場を優先してパイロットの行を出さない */
@@ -427,6 +433,7 @@ body.desk canvas#field { cursor: default; }
     <li>発動した効果には「発動中 ON/OFF」があり、下の欄かユニットのメニューで切り替えられます。OFFにするとダメージとロックに掛かりません。下の欄は<b>しまう</b>か<b>左右にフリック</b>で、戦場の端の光る帯にできます(欄があった高さに、フリックした向きの端に出ます)。帯をタップすると開きます。</li>
     <li>攻撃力アップなどの効果はユニットに紫の点線(弱体は灰色)が付き、ロックのダメージにも掛かります。下の欄に、効果時間中に通常攻撃で与えるダメージの合計(効果なしとの差)が出ます。「消す」で効果を外します。</li>
     <li>ユニットの左上は、色付きの四角がタイプ(<b style="color:#ff6a3d">殲滅</b>・<b style="color:#3d8bff">制圧</b>・<b style="color:#3ddc84">防衛</b>)、その右の丸がコストです。</li>
+    <li>手札のカードのバッジ: <b style="color:#c9a6ff">自</b>=自バフ(自分を強化)、<b style="color:#7fd4ff">他</b>=他バフ(範囲内の味方を強化)、<b style="color:#ffd54a">全</b>=全バフ(全味方を強化)、<b style="color:#fff27a">スタン</b>=敵をスタンさせる技あり。ユニットのカードは戦術技・EB・SQUAD SP・UNITED SP・MSアビリティ、パイロットのカードはPLスキルの効果文から読んでいます。</li>
     <li>ユニットには所属コート(左/右)があり、ロックは同じコートの敵ユニットにだけ向きます。置いた位置で決まり、詳細の「所属コート」で切り替えられます。</li>
   </ul>
 
@@ -2025,6 +2032,30 @@ function drawSummonToken(t, u) {
 
 // ================= 手札(上下のカード) =================
 
+// 手札のカードのバッジ: 技の効果から 自バフ/他バフ/全バフ と、敵をスタンさせる技(スタン)を出す。
+// ユニット = 戦術技・EB・SQUAD SP・UNITED SP・MSアビリティ、パイロット = PLスキル
+const BADGE_DEF = [['self', '自', '自バフ(自分にかかる強化)'], ['near', '他', '他バフ(範囲内の味方にかかる強化)'], ['all', '全', '全バフ(全味方にかかる強化)'], ['stun', 'スタン', '敵をスタンさせる技がある']];
+const STUN_RE = /スタンさせ/;
+function badgeSet(u, ids, texts) {
+  const out = new Set();
+  for (const id of ids) {
+    for (const a of buffActions(skillDef(u, id))) {
+      if (TARGETING.includes(a.stat)) continue;
+      const c = catOf(a);
+      // 強化だけ(弱体や被ダメ上昇は数えない)。被ダメージは小さいほど強化
+      const good = a.stat === 'guard' ? a.mult < 1 : a.mult > 1;
+      if (good && (c === 'self' || c === 'near' || c === 'all')) out.add(c);
+    }
+  }
+  if (texts.some((t) => STUN_RE.test(t || ''))) out.add('stun');
+  return out;
+}
+function unitBadges(u) {
+  const sp = u.sp || {};
+  return badgeSet(u, ['SP', 'EB', 'SQ', 'UT', 'AB'], [sp.description, sp.eb && sp.eb.description, sp.squad && sp.squad.description, sp.united && sp.united.description, u.ability && u.ability.description]);
+}
+const pilotBadges = (u) => badgeSet(u, ['PL'], [u.skill && u.skill.effectText, u.skill && u.skill.rushText]);
+const badgeHtml = (set) => (set.size ? '<span class="bdg">' + BADGE_DEF.filter(([k]) => set.has(k)).map(([k, l, t]) => `<i class="b-${k}" title="${t}">${l}</i>`).join('') + '</span>' : '');
 function buildTrays() {
   for (const side of [0, 1]) {
     const tray = document.getElementById('tray' + side);
@@ -2034,8 +2065,8 @@ function buildTrays() {
       if (!u) { cells.push('<div class="tcol"><div class="tc empty"></div><div class="pc empty"></div></div>'); continue; }
       // ユニットのカードの下にパイロットのカード(タップ/長押しでパイロット詳細、ドラッグでユニットと同じく配置)
       cells.push(`<div class="tcol" id="tcol${side}_${slot}"><div class="tc" id="tc${side}_${slot}" data-side="${side}" data-slot="${slot}" style="background-image:url('${IMG(u.msNumber)}')">
-        <span class="cost">${u.cost}</span><span class="tp tp-${esc(u.ptype)}">${esc(u.ptype)}</span><span class="nm">${esc(u.msName)}</span></div>`
-        + `<div class="pc" data-side="${side}" data-slot="${slot}" style="background-image:url('${IMG(u.plNumber)}')"><span class="nm">${esc(u.plName)}</span></div></div>`);
+        <span class="cost">${u.cost}</span><span class="tp tp-${esc(u.ptype)}">${esc(u.ptype)}</span>${badgeHtml(unitBadges(u))}<span class="nm">${esc(u.msName)}</span></div>`
+        + `<div class="pc" data-side="${side}" data-slot="${slot}" style="background-image:url('${IMG(u.plNumber)}')">${badgeHtml(pilotBadges(u))}<span class="nm">${esc(u.plName)}</span></div></div>`);
     }
     tray.innerHTML = cells.join('');
     tray.querySelectorAll('.tc[data-slot]').forEach((el) => el.addEventListener('pointerdown', (ev) => startDrag(ev, +el.dataset.side, +el.dataset.slot, 'card')));
