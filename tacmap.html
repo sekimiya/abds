@@ -2060,7 +2060,13 @@ function buildTrays() {
   for (const side of [0, 1]) {
     const tray = document.getElementById('tray' + side);
     const cells = [];
-    for (let slot = 0; slot < 5; slot++) {
+    // 並びは 殲滅(左) → 制圧 → 防衛(右)。同じタイプはデッキの順
+    const TYPE_ORDER = { '殲滅': 0, '制圧': 1, '防衛': 2 };
+    const slots = [0, 1, 2, 3, 4].sort((p, q) => {
+      const a = unitOf(side, p), b = unitOf(side, q);
+      return (a ? TYPE_ORDER[a.ptype] ?? 3 : 9) - (b ? TYPE_ORDER[b.ptype] ?? 3 : 9) || p - q;
+    });
+    for (const slot of slots) {
       const u = unitOf(side, slot);
       if (!u) { cells.push('<div class="tcol"><div class="tc empty"></div><div class="pc empty"></div></div>'); continue; }
       // ユニットのカードの下にパイロットのカード(タップ/長押しでパイロット詳細、ドラッグでユニットと同じく配置)
