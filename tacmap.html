@@ -63,6 +63,20 @@ a { color: var(--mine); }
 .tc.placed::after { content: '配置中'; position: absolute; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center;
   justify-content: center; font-size: 11px; font-weight: 700; color: var(--muted); }
 .tc.empty { background: var(--panel); cursor: default; }
+/* ユニットのカードの下のパイロットのカード(顔のあたりを出す) */
+.tcol { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pc { position: relative; height: 34px; border-radius: 6px; overflow: hidden; border: 1.5px solid var(--line);
+  background: #000 center 22% / cover no-repeat; touch-action: none; -webkit-touch-callout: none; cursor: grab; }
+.tray.cpu .pc { border-color: #4a2029; } .tray.mine .pc { border-color: #1a4a3b; }
+.pc .nm { position: absolute; left: 0; right: 0; bottom: 0; font-size: 9px; padding: 0 3px; background: rgba(0,0,0,.7); color: #7fd4ff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc.empty { background: var(--panel); cursor: default; }
+.tcol.placed .pc { opacity: .45; }
+.tcol.sel .pc { border-color: var(--gold) !important; }
+/* 縦が狭い画面では戦場を優先してパイロットの行を出さない */
+@media (max-height: 700px) { .pc { display: none; } }
+/* PCの3列表示は縦に余裕がないので、高さ1000px未満なら出さない(パイロットは詳細から見られる) */
+@media (max-height: 1000px) { body.desk .pc { display: none; } }
 .tray-label { width: 100%; max-width: 560px; padding: 0 10px; font-size: 10px; color: var(--muted); display: flex; justify-content: space-between; }
 .tray-label .cpu { color: var(--cpu); } .tray-label .mine { color: var(--mine); }
 .tray-label { align-items: center; gap: 6px; }
@@ -412,8 +426,8 @@ body.desk canvas#field { cursor: default; }
     <li><b>分身・増援・デコイ</b>を呼び出す技(戦術技・EB・MSアビリティなど)を発動すると、呼び出したユニットが呼び出し元の周りに小さめの駒で出ます(左上に 分/増/デ。色はタイプ)。ふつうのユニットと同じくロックし合い、ドラッグで動かせます。戦場の外に出すか長押しメニューの「消す」で消え、呼び出し元を手札に戻すと一緒に消えます。MSアビリティは発動するたびに1回分ずつ上限まで増え、戦術技は発動し直すと出し直します。能力は推定(分身/増援は呼び出し元の4割、機動力はそのまま。デコイは攻撃せずHPは2割)です。</li>
     <li>発動した効果には「発動中 ON/OFF」があり、下の欄かユニットのメニューで切り替えられます。OFFにするとダメージとロックに掛かりません。下の欄は<b>しまう</b>か<b>左右にフリック</b>で、戦場の端の光る帯にできます(欄があった高さに、フリックした向きの端に出ます)。帯をタップすると開きます。</li>
     <li>攻撃力アップなどの効果はユニットに紫の点線(弱体は灰色)が付き、ロックのダメージにも掛かります。下の欄に、効果時間中に通常攻撃で与えるダメージの合計(効果なしとの差)が出ます。「消す」で効果を外します。</li>
-    <li>ユニットの左上の色付きの四角はタイプ(<b style="color:#ff6a3d">殲滅</b>・<b style="color:#3d8bff">制圧</b>・<b style="color:#3ddc84">防衛</b>)です。コストは手札のカードと詳細に出ます。</li>
-    <li>ユニットの右上の<b>左/右</b>は所属コートです。ロックは同じコートの敵ユニットにだけ向きます。置いた位置で決まり、詳細の「所属コート」で切り替えられます(切り替えると黄色)。</li>
+    <li>ユニットの左上は、色付きの四角がタイプ(<b style="color:#ff6a3d">殲滅</b>・<b style="color:#3d8bff">制圧</b>・<b style="color:#3ddc84">防衛</b>)、その右の丸がコストです。</li>
+    <li>ユニットには所属コート(左/右)があり、ロックは同じコートの敵ユニットにだけ向きます。置いた位置で決まり、詳細の「所属コート」で切り替えられます。</li>
   </ul>
 
   <h3><span class="n">5</span>デッキと作戦カード</h3>
@@ -1950,32 +1964,33 @@ function drawToken(t) {
   if (isSel(t.side, t.slot) || t.dragging) {
     ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r + 7, 0, Math.PI * 2); ctx.stroke();
   }
-  // タイプ(殲滅/制圧/防衛)を手札のカードと同じ色付きの四角で左上に
-  drawTypeBox(u.ptype, x - r * 0.62, y - r * 0.82);
-  // 所属コート(右上に 左/右)。置いた位置と違う所属に切り替えたときは黄色で目立たせる
-  if (!t.dragging) {
-    const lane = laneOf(t), moved = lane !== (t.x < 0.5 ? 0 : 1);
-    ctx.fillStyle = 'rgba(0,0,0,.8)'; ctx.beginPath(); ctx.arc(x + r * 0.8, y - r * 0.8, 8, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = moved ? '#ffd54a' : SIDE_COL[t.side]; ctx.lineWidth = 1; ctx.stroke();
-    ctx.fillStyle = moved ? '#ffd54a' : '#fff'; ctx.font = 'bold 9px sans-serif';
-    ctx.fillText(lane === 0 ? '左' : '右', x + r * 0.8, y - r * 0.8 + 0.5);
-  }
+  // 左上に タイプ(殲滅/制圧/防衛。手札のカードと同じ色付きの四角)とコストの丸
+  drawTypeBox(u.ptype, x - r - 6, y - r * 0.82, null, u.cost);
+  // 所属コート(左/右)の印は出さない(詳細の「所属コート」で確認・切り替え)
   if (M.label !== 'none' && !t.dragging && !M.hideAll && !unitHidden(t)) drawTokenLabel(u, x, y + r + 5);
   ctx.restore();
 }
-// タイプの四角(手札のカードの .tp と同じ色)。text を渡すとその文字(呼び出したユニットの 分/増/デ)
+// タイプの四角(手札のカードの .tp と同じ色)と、そのすぐ右にコストの丸。左端を left に揃える。
+// text を渡すとその文字(呼び出したユニットの 分/増/デ)、cost が無ければ丸は出さない
 const TYPE_TEXT_DARK = { '防衛': '#04140e' };
-function drawTypeBox(ptype, cx, cy, text) {
+function drawTypeBox(ptype, left, cy, text, cost) {
   const label = text || ptype;
   ctx.save();
   ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const w = Math.ceil(ctx.measureText(label).width) + 6, h = 13;
-  const bx = cx - w / 2, by = cy - h / 2;
+  const bx = left, by = cy - h / 2, cx = bx + w / 2;
   ctx.fillStyle = TYPE_COLOR[ptype] || '#55606d';
   ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, by, w, h, 3); else ctx.rect(bx, by, w, h); ctx.fill();
   ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 1; ctx.stroke();
   ctx.fillStyle = TYPE_TEXT_DARK[ptype] || '#fff';
   ctx.fillText(label, cx, cy + 0.5);
+  if (cost != null) {
+    const ccx = bx + w + 6.5;
+    ctx.fillStyle = 'rgba(0,0,0,.85)'; ctx.beginPath(); ctx.arc(ccx, cy, 7.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#ffd54a'; ctx.font = 'bold 9px sans-serif';
+    ctx.fillText(String(cost), ccx, cy + 0.5);
+  }
   ctx.restore();
 }
 // 呼び出したユニット: 小さめで半透明、点線の縁。左上に 分/増/デ(タイプの色の四角)。名前とゲージは選んだときだけ
@@ -2003,7 +2018,7 @@ function drawSummonToken(t, u) {
   if (isSel(t.side, t.slot) || t.dragging) {
     ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r + 6, 0, Math.PI * 2); ctx.stroke();
   }
-  drawTypeBox(u.ptype, x - r * 0.75, y - r * 0.85, SUMMON_JA[u.summon][0]);
+  drawTypeBox(u.ptype, x - r - 4, y - r * 0.85, SUMMON_JA[u.summon][0]);
   if (summonLabelShown(t)) drawTokenLabel(u, x, y + r + 5);
   ctx.restore();
 }
@@ -2016,12 +2031,15 @@ function buildTrays() {
     const cells = [];
     for (let slot = 0; slot < 5; slot++) {
       const u = unitOf(side, slot);
-      if (!u) { cells.push('<div class="tc empty"></div>'); continue; }
-      cells.push(`<div class="tc" id="tc${side}_${slot}" data-side="${side}" data-slot="${slot}" style="background-image:url('${IMG(u.msNumber)}')">
-        <span class="cost">${u.cost}</span><span class="tp tp-${esc(u.ptype)}">${esc(u.ptype)}</span><span class="nm">${esc(u.msName)}</span></div>`);
+      if (!u) { cells.push('<div class="tcol"><div class="tc empty"></div><div class="pc empty"></div></div>'); continue; }
+      // ユニットのカードの下にパイロットのカード(タップ/長押しでパイロット詳細、ドラッグでユニットと同じく配置)
+      cells.push(`<div class="tcol" id="tcol${side}_${slot}"><div class="tc" id="tc${side}_${slot}" data-side="${side}" data-slot="${slot}" style="background-image:url('${IMG(u.msNumber)}')">
+        <span class="cost">${u.cost}</span><span class="tp tp-${esc(u.ptype)}">${esc(u.ptype)}</span><span class="nm">${esc(u.msName)}</span></div>`
+        + `<div class="pc" data-side="${side}" data-slot="${slot}" style="background-image:url('${IMG(u.plNumber)}')"><span class="nm">${esc(u.plName)}</span></div></div>`);
     }
     tray.innerHTML = cells.join('');
     tray.querySelectorAll('.tc[data-slot]').forEach((el) => el.addEventListener('pointerdown', (ev) => startDrag(ev, +el.dataset.side, +el.dataset.slot, 'card')));
+    tray.querySelectorAll('.pc[data-slot]').forEach((el) => el.addEventListener('pointerdown', (ev) => startDrag(ev, +el.dataset.side, +el.dataset.slot, 'pilot')));
   }
   refreshTrays();
 }
@@ -2032,6 +2050,8 @@ function refreshTrays() {
     if (!el) continue;
     el.classList.toggle('placed', !!tokenOf(side, slot));
     el.classList.toggle('sel', isSel(side, slot));
+    const col = el.parentElement;
+    if (col && col.classList.contains('tcol')) { col.classList.toggle('placed', !!tokenOf(side, slot)); col.classList.toggle('sel', isSel(side, slot)); }
   }
 }
 
@@ -2072,6 +2092,7 @@ function startDrag(ev, side, slot, from) {
       const tok = from === 'token' && tokenOf(side, slot);
       if (tok) { draw(); openUnitMenu(tok, d.x0, d.y0); return; }
       M.sel = { side, slot }; M.selTac = null;
+      if (from === 'pilot') { M.infoKey = side + ':' + slot; M.infoMode = 'pilot'; }
       refreshTrays(); draw(); showInfo();
     }, 400);
   }
@@ -2107,7 +2128,12 @@ function dragEnd(ev) {
     // 長押しで詳細を出したあとは、離しても開いたまま
     if (d.longPress) return;
     // マウスのクリック: 選択を切り替えて詳細を出す。タッチの短いタップ: 開いている詳細を閉じるだけ
-    if (ev.pointerType === 'mouse') M.sel = isSel(d.side, d.slot) ? null : { side: d.side, slot: d.slot };
+    if (ev.pointerType === 'mouse') {
+      // パイロットのカードは、パイロット詳細を開く(開いていればユニット詳細と同じく閉じる)
+      const pilotOpen = d.from === 'pilot' && isSel(d.side, d.slot) && M.infoMode !== 'pilot';
+      M.sel = isSel(d.side, d.slot) && !pilotOpen ? null : { side: d.side, slot: d.slot };
+      if (M.sel) { M.infoKey = d.side + ':' + d.slot; M.infoMode = d.from === 'pilot' ? 'pilot' : 'unit'; }
+    }
     else if (M.sel) M.sel = null;
     else return;
   } else {
