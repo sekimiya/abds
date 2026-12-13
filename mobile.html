@@ -1449,6 +1449,13 @@ body.picking-split .trade-sec.picking .trade-grid{
 <div class="filter-sheet" id="filterSheet">
   <button class="filter-sheet-toggle" id="filterSheetToggle" onclick="toggleFilterSheet()">▲ フィルター</button>
   <div class="filter-sheet-body">
+    <div class="filter-group" id="filterGroupPreset">
+      <div class="filter-group-title" onclick="toggleFilterGroup('filterGroupPreset')"><span>プリセット</span><span id="presetCount"></span></div>
+      <div class="filter-group-body">
+        <div class="fp-list" id="presetList"></div>
+        <button type="button" class="fp-save" onclick="FilterPreset.save()">＋ 今の条件を保存</button>
+      </div>
+    </div>
     <div style="margin-bottom:8px;display:flex;flex-direction:column;gap:4px">
       <div class="link-search-wrap" style="position:relative">
         <div class="link-search-badges" id="linkBadges"></div>
@@ -1994,6 +2001,7 @@ body.picking-split .trade-sec.picking .trade-grid{
   </div>
 </div>
 
+<script src="./filter_preset.js?v=20261213a"></script>
 <script src="./deck_scan.js"></script>
 <script>
 // ================================================================
@@ -4837,6 +4845,7 @@ const SearchPanel = {
     this._populateAbilities();
     this._populateIllustrators();
     this._restoreFilters();
+    if (typeof FilterPreset !== 'undefined') FilterPreset.render();
     // 無限スクロール: スクロールラッパー末尾付近で追加読み込み
     const scrollWrap = document.getElementById('pickerScroll');
     scrollWrap.addEventListener('scroll', () => {
@@ -4847,7 +4856,14 @@ const SearchPanel = {
   },
 
   _saveFilters() {
-    const state = {
+    const key = 'abds_search_filters' + (this._lockedType ? '_' + this._lockedType : '');
+    localStorage.setItem(key, JSON.stringify(this._filterState()));
+    if (typeof FilterPreset !== 'undefined') FilterPreset.render();
+  },
+
+  // 今の検索条件をまとめて返す（自動保存とプリセットで共用）
+  _filterState() {
+    return {
       searchInput: document.getElementById('searchInput').value,
       searchTextInput: (document.getElementById('searchTextInput') || {}).value || '',
       linkSelected: LinkSearch._selected || [],
@@ -4877,8 +4893,14 @@ const SearchPanel = {
       bookmark: (document.getElementById('filterBookmarkCards') || {}).checked || false,
       altArt: this._altArt || false,
     };
-    const key = 'abds_search_filters' + (this._lockedType ? '_' + this._lockedType : '');
-    localStorage.setItem(key, JSON.stringify(state));
+  },
+
+  // プリセットの呼び出し: 今の条件を全部置き換えて検索する
+  _applyPreset(s) {
+    this._clearFiltersUI();
+    this._suppressApply = true;
+    try { this._applyFilterState(s); } finally { this._suppressApply = false; }
+    this.applyFilters();
   },
 
   _restoreAllFilters() {
@@ -4917,8 +4939,12 @@ const SearchPanel = {
     const key = 'abds_search_filters' + (this._lockedType ? '_' + this._lockedType : '');
     const raw = localStorage.getItem(key);
     if (!raw) return;
-    try {
-      const s = JSON.parse(raw);
+    try { this._applyFilterState(JSON.parse(raw)); } catch(e) {}
+  },
+
+  // 検索条件を画面に当てて検索する
+  _applyFilterState(s) {
+    {
       document.getElementById('searchInput').value = s.searchInput || '';
       const sti = document.getElementById('searchTextInput');
       if (sti) sti.value = s.searchTextInput || '';
@@ -4975,7 +5001,7 @@ const SearchPanel = {
       this._altArt = !!s.altArt;
       document.getElementById('filterAltArt').classList.toggle('active', this._altArt);
       this.applyFilters();
-    } catch(e) {}
+    }
   },
 
   _updateFilterVisibility() {

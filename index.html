@@ -1708,6 +1708,15 @@ body.picking-split .trade-sec.picking .trade-grid{
     <!-- LEFT PANE: FILTERS -->
     <div class="sidebar-left">
 
+      <!-- プリセット -->
+      <div class="filter-group" id="filterGroupPreset">
+        <div class="filter-group-title" onclick="toggleFilterGroup('filterGroupPreset')"><span>プリセット</span><span id="presetCount"></span></div>
+        <div class="filter-group-body">
+          <div class="fp-list" id="presetList"></div>
+          <button type="button" class="fp-save" onclick="FilterPreset.save()">＋ 今の条件を保存</button>
+        </div>
+      </div>
+
       <!-- テキスト検索 -->
       <div class="filter-group" id="filterGroupSearch">
         <div class="filter-group-title" onclick="toggleFilterGroup('filterGroupSearch')">テキスト検索</div>
@@ -5164,10 +5173,18 @@ const SearchPanel = {
     this._populateIllustrators();
     // localStorageから検索条件を復元
     this._restoreFilters();
+    if (typeof FilterPreset !== 'undefined') FilterPreset.render();
   },
 
   _saveFilters() {
-    const state = {
+    const key = 'abds_search_filters' + (this._lockedType ? '_' + this._lockedType : '');
+    localStorage.setItem(key, JSON.stringify(this._filterState()));
+    if (typeof FilterPreset !== 'undefined') FilterPreset.render();
+  },
+
+  // 今の検索条件をまとめて返す（自動保存とプリセットで共用）
+  _filterState() {
+    return {
       searchInput: document.getElementById('searchInput').value,
       searchTextInput: document.getElementById('searchTextInput').value,
       linkSelected: LinkSearch._selected || '',
@@ -5189,17 +5206,39 @@ const SearchPanel = {
       ebSkill: document.getElementById('filterEbSkill').checked,
       skillName: document.getElementById('filterSkillName').value,
       toggles: Object.fromEntries(Object.entries(this._t).map(([k,v]) => [k, [...v]])),
+      // シリーズとBMは自動復元では使わず、プリセットの呼び出しでだけ当てる
+      series: [...this._selectedSeries],
+      allSeries: document.getElementById('filterAllSeries').checked,
+      bookmark: !!(document.getElementById('filterBookmarkCards') || {}).checked,
     };
-    const key = 'abds_search_filters' + (this._lockedType ? '_' + this._lockedType : '');
-    localStorage.setItem(key, JSON.stringify(state));
+  },
+
+  // プリセットの呼び出し: 今の条件を全部置き換えて検索する
+  _applyPreset(s) {
+    this._clearFiltersForSwitch();
+    this._suppressApply = true;
+    try { this._applyFilterState(s, true); } finally { this._suppressApply = false; }
+    this.applyFilters();
   },
 
   _restoreFilters() {
     const key = 'abds_search_filters' + (this._lockedType ? '_' + this._lockedType : '');
     const raw = localStorage.getItem(key);
     if (!raw) return;
-    try {
-      const s = JSON.parse(raw);
+    try { this._applyFilterState(JSON.parse(raw)); } catch(e) { /* ignore corrupt data */ }
+  },
+
+  // 検索条件を画面に当てて検索する。withSeries=trueならシリーズとBMも当てる（プリセット用）
+  _applyFilterState(s, withSeries) {
+    {
+      if (withSeries) {
+        this._selectedSeries = new Set(s.series || []);
+        document.querySelectorAll('.series-btn').forEach(b => {
+          b.classList.toggle('active', this._selectedSeries.has(b.dataset.series));
+        });
+        document.getElementById('filterAllSeries').checked = s.allSeries ?? (this._selectedSeries.size === 0);
+        const bm = document.getElementById('filterBookmarkCards'); if (bm) bm.checked = !!s.bookmark;
+      }
       document.getElementById('searchInput').value = s.searchInput || '';
       document.getElementById('searchTextInput').value = s.searchTextInput || '';
       if (s.linkSelected) LinkSearch.select(s.linkSelected);
@@ -5264,7 +5303,7 @@ const SearchPanel = {
         });
       }
       this.applyFilters();
-    } catch(e) { /* ignore corrupt data */ }
+    }
   },
 
   // _lockedType に応じてフィルタ要素の表示/非表示を切り替え
@@ -7582,6 +7621,7 @@ const TradeMaker = {
   }
 };
 </script>
+<script src="./filter_preset.js?v=20261213a"></script>
 <script src="./deck_scan.js"></script>
 <script>
 // ================================================================
