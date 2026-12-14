@@ -77,7 +77,7 @@
     GUARD_SIZE: { '少し': 0.85, '': 0.75, '大きく': 0.55, 'かなり': 0.5 },
     HEAL_FRAC: { '小': 0.1, '中': 0.2, '大': 0.35, '': 0.2 },
     DEFAULT_EFFECT_TIME: 15,  // 「一定時間」(仮)
-    STUN_TIME: 2.5,           // 仮
+    STUN_TIME: 4.0,           // スタン持続秒数(実機目安: 約4秒。スタン中は移動・攻撃・SP・アビリティ・拠点変更不可)
     REGEN_BOOST: 1.5,         // コスト/SPゲージ回復速度アップ(仮)
     REGEN_BOOST_TIME: 30,     // 仮
     SELF_REPAIR_CUT: 10,      // 「自身の修理時間を短縮」(仮)
@@ -219,12 +219,14 @@
         const sc = scopeBefore(s.slice(Math.max(0, m.index - 10), m.index), scope);
         res.actions.push({ type: 'buff', scope: sc === 'self' ? 'hit' : sc, stat: 'guard', mult: VULN_SIZE[m[1] || ''], dur });
       }
-      if ((m = s.match(/(?:受ける|被)?ダメージを?(少し|大きく|かなり)?軽減/))) {
-        const structs = /拠点及び戦艦|拠点\/戦艦の被/.test(s);
+      for (const m of s.matchAll(/(?:受ける|被)?ダメージを?(少し|大きく|かなり)?軽減/g)) {
+        const pre = s.slice(Math.max(0, m.index - 14), m.index);
+        const spOnly = /戦術技(?:で|による|の)$/.test(pre);
+        const structs = !spOnly && /拠点及び戦艦|拠点\/戦艦の被/.test(s);
         let sc = scopeBefore(s.slice(Math.max(0, m.index - 10), m.index), scope);
         // 相手の被ダメージを軽減する効果は無いので、敵が相手になった「軽減」は味方/自分の効果として読む
         if (sc === 'hit' || sc === 'target' || sc === 'enemies') sc = /全味方|全ての味方/.test(s) ? 'allies' : 'self';
-        res.actions.push({ type: 'buff', scope: structs ? 'structs' : sc, stat: 'guard', mult: P.GUARD_SIZE[m[1] || ''], dur });
+        res.actions.push({ type: 'buff', scope: structs ? 'structs' : sc, stat: spOnly ? 'spGuard' : 'guard', mult: P.GUARD_SIZE[m[1] || ''], dur });
       }
       if ((m = s.match(/敵戦艦\/拠点へのダメージを(小|中|大)?アップ/))) res.actions.push({ type: 'buff', scope: 'self', stat: 'struct', mult: P.BUFF_SIZE[m[1] || ''], dur });
       if ((m = s.match(/HPを(小|中|大)?回復/))) res.actions.push({ type: 'heal', scope: scope === 'hit' ? 'self' : scope, frac: P.HEAL_FRAC[m[1] || ''] });
@@ -329,6 +331,7 @@
       for (const [k, word] of Object.entries(pats)) {
         if (new RegExp(word + '.*小アップ').test(eff)) mult[k] *= 1.1;
         if (new RegExp(word + '.*中アップ').test(eff)) mult[k] *= 1.2;
+        if (new RegExp(word + '.*大アップ').test(eff)) mult[k] *= 1.3;
       }
     }
     return mult;
@@ -376,7 +379,7 @@
     let kind = 'none';
     const summons = summonSpec(desc, ab.name);
     if (summons) kind = summons.list.every((x) => x.kind === 'decoy') ? 'decoy' : 'summon';
-    else if (/ターゲットを自身に集める/.test(desc)) kind = 'taunt';
+    else if (/ターゲットを自身に集め/.test(desc)) kind = 'taunt';
     else if (/ロックオンされなくなる/.test(desc) && !/デコイ/.test(desc)) kind = 'stealth';
     else if (/クールタイムを[^。]*短縮/.test(desc)) kind = 'cdcut';
     else if (/スタン/.test(desc)) kind = 'stun';
@@ -388,19 +391,24 @@
     else if (/攻撃力.*アップ|攻撃力を.*上昇/.test(desc)) kind = 'atkup';
     else if (/機動力.*アップ|移動速度/.test(desc)) kind = 'speedup';
     const sec = desc.match(/(\d+)秒/);
+    const taunt = /ターゲットを自身に集め/.test(desc);
+    const stealth = /ロックオンされなくなる/.test(desc) && !/デコイ/.test(desc);
+    const cdcut = /クールタイムを[^。]*短縮/.test(desc);
+    const undispellable = /効果は解除できず|解除できない/.test(desc);
+    const duration = sec ? parseInt(sec[1], 10) : /撤退するまで/.test(desc) ? Infinity : P.BUFF_DURATION;
     return {
-      name: ab.name, kind, area,
+      name: ab.name, kind, area, taunt, stealth, cdcut, undispellable,
       enemyTarget: /敵/.test(target),
       cost: ab.cost != null && ab.cost !== '' ? toInt(ab.cost) : P.ABILITY_DEFAULT_COST,
       auto: (ab.activation || '') === '出撃時発動',
       periodic: /一定時間経過毎/.test(desc),
-      duration: sec ? parseInt(sec[1], 10) : P.BUFF_DURATION,
+      duration,
       reach: P.RANGE_BASE + toInt(ab.range) * P.RANGE_UNIT + (ab.range ? 0 : 0.2),
       description: desc,
       damage: /ダメージを与え|攻撃を行/.test(desc),
       actions: parseEffects(desc).actions,
       // 効果をシミュで再現できないもの(使用はできる)
-      simulated: kind !== 'none' || parseEffects(desc).actions.length > 0,
+      simulated: kind !== 'none' || taunt || stealth || cdcut || parseEffects(desc).actions.length > 0,
       summons,
     };
   }
@@ -625,24 +633,29 @@
 
   // ---------- 強化/弱体化 ----------
 
-  function addBuff(u, stat, mult, dur, src) {
+  function addBuff(u, stat, mult, dur, src, undispellable) {
     if (src) {
       const i = u.buffs.findIndex((b) => b.src === src && b.stat === stat);
       if (i >= 0) u.buffs.splice(i, 1);
     }
-    u.buffs.push({ stat, mult, left: dur == null ? Infinity : dur, src: src || null });
+    u.buffs.push({ stat, mult, left: dur == null ? Infinity : dur, src: src || null, undispellable: !!undispellable });
   }
 
   function isPositive(b) {
     if (b.stat === 'taunt' || b.stat === 'stealth') return true;
     if (b.stat === 'stun') return false;
-    if (b.stat === 'guard') return b.mult < 1;
+    if (b.stat === 'guard' || b.stat === 'spGuard') return b.mult < 1;
     return b.mult > 1;
   }
 
   // 隠密中はロックオンされない
   function isHidden(u) {
     return u.buffs.some((b) => b.stat === 'stealth');
+  }
+
+  // スタン中は移動・攻撃・SP・MSアビリティ・防衛拠点変更不可
+  function isStunned(u) {
+    return !!u && u.buffs.some((b) => b.stat === 'stun');
   }
 
   function statMult(u, stat) {
@@ -681,7 +694,7 @@
         case 'buff':
           if (a.scope === 'structs') { S.structGuard.push({ mult: a.mult, left: dur || 12 }); break; }
           if (a.scope === 'next') { S.nextDeploy.push({ stat: a.stat, mult: a.mult, dur: dur != null ? dur : Infinity }); break; }
-          for (const x of resolveScope(state, side, a.scope, ctx)) addBuff(x, a.stat, a.mult, dur, ctx.src);
+          for (const x of resolveScope(state, side, a.scope, ctx)) addBuff(x, a.stat, a.mult, dur, ctx.src, ctx.undispellable);
           break;
         case 'heal':
           for (const x of resolveScope(state, side, a.scope, ctx)) x.hp = Math.min(x.def.stats.hp, x.hp + x.def.stats.hp * a.frac);
@@ -703,7 +716,7 @@
           for (const x of resolveScope(state, side, 'hit', ctx)) addBuff(x, 'stun', 1, a.dur, 'stun');
           break;
         case 'dispel':
-          for (const x of resolveScope(state, side, a.scope, ctx)) x.buffs = x.buffs.filter((b) => !isPositive(b));
+          for (const x of resolveScope(state, side, a.scope, ctx)) x.buffs = x.buffs.filter((b) => !isPositive(b) || b.undispellable);
           break;
         case 'cleanse':
           for (const x of resolveScope(state, side, a.scope, ctx)) x.buffs = x.buffs.filter((b) => isPositive(b));
@@ -953,7 +966,7 @@
 
   function canSwitchDefense(state, side, slot) {
     const u = state.sides[side].units[slot];
-    return !!u && u.state === 'field' && u.def.ptype === '防衛' && state.sides[side].cost >= defenseSwitchCost(state, side, slot);
+    return !!u && u.state === 'field' && !isStunned(u) && u.def.ptype === '防衛' && state.sides[side].cost >= defenseSwitchCost(state, side, slot);
   }
 
   function switchDefense(state, side, slot) {
@@ -996,7 +1009,7 @@
     return actions.map((a) => {
       if (a.type === 'heal') return Object.assign({}, a, { frac: a.frac * p });
       if (a.type !== 'buff') return a;
-      if (a.stat === 'guard') return Object.assign({}, a, { mult: 1 - (1 - a.mult) * p });
+      if (a.stat === 'guard' || a.stat === 'spGuard') return Object.assign({}, a, { mult: 1 - (1 - a.mult) * p });
       return a.mult > 1 ? Object.assign({}, a, { mult: 1 + (a.mult - 1) * p }) : a;
     });
   }
@@ -1004,7 +1017,7 @@
   function canUseAbility(state, side, slot) {
     const u = state.sides[side].units[slot];
     const ab = u && u.def.ability;
-    return !!ab && !ab.auto && u.state === 'field' && u.abilityCd <= 0 && state.sides[side].cost >= abilityCost(state, side, slot);
+    return !!ab && !ab.auto && u.state === 'field' && !isStunned(u) && u.abilityCd <= 0 && state.sides[side].cost >= abilityCost(state, side, slot);
   }
 
   function useAbility(state, side, slot) {
@@ -1073,47 +1086,47 @@
     const reach = Math.max(ab.reach, P.SP_AREA_RADIUS * 1.5);
     let hits = fieldUnits(state, 1 - u.side).filter((e) => dist(e, u) <= reach && !isHidden(e));
     hits.sort((a, b) => dist(a, u) - dist(b, u));
-    if (!ab.area) hits = hits.slice(0, 1);
+    if (!ab.area) {
+      const taunter = hits.find((e) => e.buffs.some((b) => b.stat === 'taunt'));
+      hits = taunter ? [taunter] : hits.slice(0, 1);
+    }
     const allies = ab.area ? fieldUnits(state, u.side).filter((a) => dist(a, u) <= P.SP_AREA_RADIUS * 1.5) : [u];
     if (ab.damage) {
       const atk = Math.max(u.def.stats.melee * statMult(u, 'melee'), u.def.stats.ranged * statMult(u, 'ranged'));
       for (const e of hits) dealDamage(state, u, e, atk * P.DAMAGE_PER_ATK * 1.5, {});
     }
     if (ab.summons) spawnSummons(state, u, ab.summons, 'AB');
+    // 誘導・隠密・再縮は複合アビリティ(誘導[防御]等)でも必ず発動させる
+    if (ab.taunt) addBuff(u, 'taunt', 1, dur, src, ab.undispellable);
+    if (ab.stealth) addBuff(u, 'stealth', 1, dur, src, ab.undispellable);
+    if (ab.cdcut) {
+      for (const a of fieldUnits(state, u.side)) if (a !== u && dist(a, u) <= 0.3) a.abilityCd = Math.max(0, a.abilityCd - 10);
+    }
     // 効果文から読めた効果を優先し、読めなければ種類ごとの既定の効果を使う
     if (ab.actions.length) {
-      applyActions(state, u.side, scaleActions(ab.actions, pw), { unit: u, hits, src, durDefault: dur });
+      applyActions(state, u.side, scaleActions(ab.actions, pw), { unit: u, hits, src, durDefault: dur, undispellable: ab.undispellable });
     } else {
       switch (ab.kind) {
         case 'heal':
           for (const a of allies) a.hp = Math.min(a.def.stats.hp, a.hp + a.def.stats.hp * 0.25 * pw);
           break;
         case 'guard':
-          for (const a of allies) addBuff(a, 'guard', 1 - 0.3 * pw, dur, src);
+          for (const a of allies) addBuff(a, 'guard', 1 - 0.3 * pw, dur, src, ab.undispellable);
           break;
         case 'atkup':
-          for (const a of allies) { addBuff(a, 'ranged', 1 + 0.2 * pw, dur, src); addBuff(a, 'melee', 1 + 0.2 * pw, dur, src); }
+          for (const a of allies) { addBuff(a, 'ranged', 1 + 0.2 * pw, dur, src, ab.undispellable); addBuff(a, 'melee', 1 + 0.2 * pw, dur, src, ab.undispellable); }
           break;
         case 'speedup':
-          for (const a of allies) addBuff(a, 'mobility', 1 + 0.3 * pw, dur, src);
+          for (const a of allies) addBuff(a, 'mobility', 1 + 0.3 * pw, dur, src, ab.undispellable);
           break;
         case 'stun':
-          for (const e of hits) addBuff(e, 'stun', 1, P.STUN_TIME + 0.5, 'stun');
+          for (const e of hits) addBuff(e, 'stun', 1, P.STUN_TIME, 'stun');
           break;
         case 'slow':
           for (const e of hits) addBuff(e, 'mobility', 0.6, dur, src);
           break;
         case 'weaken':
           for (const e of hits) { addBuff(e, 'ranged', 0.8, dur, src); addBuff(e, 'melee', 0.8, dur, src); }
-          break;
-        case 'taunt':
-          addBuff(u, 'taunt', 1, dur, src);
-          break;
-        case 'stealth':
-          addBuff(u, 'stealth', 1, dur, src);
-          break;
-        case 'cdcut':
-          for (const a of fieldUnits(state, u.side)) if (a !== u && dist(a, u) <= 0.3) a.abilityCd = Math.max(0, a.abilityCd - 10);
           break;
         default:
           break;
@@ -1154,7 +1167,7 @@
 
   function canUseSP(state, side, slot) {
     const u = state.sides[side].units[slot];
-    if (!u || !u.def.sp || u.state !== 'field' || state.over) return false;
+    if (!u || !u.def.sp || u.state !== 'field' || isStunned(u) || state.over) return false;
     return state.sides[side].sp >= spCost(u);
   }
 
@@ -1167,7 +1180,9 @@
     const pool = (u.def.ptype === '制圧' ? structs : enemies.concat(u.def.ptype === '殲滅' ? structs : [])).filter(near);
     if (!pool.length) return [];
     pool.sort((a, b) => dist(a, u) - dist(b, u));
-    const main = pool[0];
+    // 誘導中の敵ユニットが射程内にいれば主目標として吸われる(制圧は除く)
+    const taunter = u.def.ptype !== '制圧' ? pool.find((t) => !t.isStruct && t.buffs.some((b) => b.stat === 'taunt')) : null;
+    const main = taunter || pool[0];
     if (m.shape === 'single') return [main];
     if (m.shape === 'area') return pool.filter((t) => dist(t, main) <= P.SP_AREA_RADIUS);
     // 貫通: 自分→主目標の直線付近
@@ -1252,7 +1267,7 @@
       } else {
         if (TYPE_ADVANTAGE[att.def.ptype] === tgt.def.ptype) dmg *= P.TYPE_ADV;
         else if (TYPE_ADVANTAGE[tgt.def.ptype] === att.def.ptype) dmg *= P.TYPE_DISADV;
-        dmg *= statMult(tgt, 'guard');
+        dmg *= statMult(tgt, 'guard') * (opt.sp ? statMult(tgt, 'spGuard') : 1);
       }
     }
     dmg = Math.max(1, Math.round(dmg));
