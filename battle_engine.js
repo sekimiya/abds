@@ -29,12 +29,16 @@
 
     START_COST: 15,
     COST_REGEN: 0.45,         // コスト/秒(対戦動画から 0.42〜0.5)
-    COST_MAX: 30,             // 仮(23までは観測)
+    COST_MAX: 25,             // 通常上限25(SQUAD RUSH中は35)
+    COST_MAX_RUSH: 35,        // SQUAD RUSH中のコスト上限(実測)
     EARLY_SORTIE_COUNT: 175,  // 残りこのカウントまでに出撃すると+2
     EARLY_SORTIE_BONUS: 2,
 
-    SP_REGEN: 0.1,            // SPゲージ/秒(仮)
-    SP_MAX: 6,                // 仮
+    // 実機では演出(カットイン)中にTIMEとSPが同時に止まる。シミュのtime/countは試合カウント基準のため、1カウント=0.05メモリで一致する
+    SP_REGEN: 0.05,           // SPゲージ/秒(実測: 20秒で1メモリ)
+    SP_MAX: 5,                // 実測: 5メモリ
+    PL_SP_REGEN_BOOST: 1.6,   // PLスキルのSP回復速度アップ(実測: キラP等で20秒→12秒、重複しない)
+    TAC_SP_REGEN_BOOST: 2.3,  // 作戦カードのSP回復速度アップ(実測: エネルギー送電システム等 約2.2〜2.5倍、約30秒)
 
     SPEED_PER_MOBILITY: 0.000115, // 機動力500前後で出撃から中央まで約9秒(仮)
     RANGE_UNIT: 0.045,        // 射程1あたりの距離(仮)
@@ -82,15 +86,17 @@
 
     EB_MAX: 3,                // カードのEBレベルは1〜3、「EBLv.が3から0に下降時」の記述がある
     SQ_MAX: 100,
-    SQ_GAIN: { '小': 8, '中': 15, '大': 25, '': 10 }, // SQゲージの増え方(仮)
-    SQ_RUSH_TIME: 20,         // SQUAD RUSHの効果時間(仮)
-    SQ_PASSIVE: 0.3,
+    SQ_GAIN: { '小': 3.6, '中': 7.1, '大': 10.7, '': 4.0 }, // SQゲージのスキル加算(実測・中〜高確度)
+    SQ_RUSH_TIME: 30,         // SQUAD RUSHの効果時間(実測: 30カウント、1試合1回)
+    SQ_PASSIVE: 100 / 140,    // SQゲージが時間で溜まる量/秒(実測: 何もしないと140秒で満タン ≈ 0.714/秒)
+    SQ_RUSH_COST_BONUS: 15,   // SQUAD RUSH発動時の即時コスト加算(実測)
+    SQ_RUSH_SP_MULT: 2.0,     // SQUAD RUSH中のSP回復速度倍率(実測: 約2倍)
     UNITED_RANGE: 0.4,        // ユニテッドSPのパートナーがこの距離にいれば置き換わる(仮)
     SUMMON_STAT: 0.4,         // 呼び出したユニットの能力 = 呼び出し元の4割(仮)
     SUMMON_LIFE: 30,          // 呼び出したユニットが戦場に残る秒数(仮)
     DECOY_HP: 0.2,            // デコイの耐久 = 呼び出し元HPの2割(仮)
     DECOY_LIFE: 20,           // 仮
-    AB_DURATION_EXT: 10,      // PLスキル「MSアビリティの効果時間を延長」(仮)          // SQゲージが時間で溜まる量/秒(仮)。公式動画ではRUSHが残り60カウント前後
+    AB_DURATION_EXT: 10,      // PLスキル「MSアビリティの効果時間を延長」(仮)
   };
 
   const TYPE_ADVANTAGE = { '殲滅': '防衛', '防衛': '制圧' };
@@ -113,6 +119,8 @@
     'TM-012': { name: '心を満たす光', text: '一定時間、自身のSPゲージ回復速度がアップする。' },
     'TM-013': { name: '走りだせ！限界も時代もこえて', text: '自身のコストゲージを+6回復し、自身のSPゲージを2メモリ分回復する。上限を超えて回復はしない。40秒間、出撃中の元の出撃コストが9以上の全味方ユニットの[遠／近攻撃力][SP威力]を中アップし、被ダメージを軽減する。', links: ['俺たちのトライエイジ'] },
     'TM-014': { name: 'マフティーの暗躍', text: '自身のコストゲージを+7回復し、自身のSPゲージを2メモリ分回復する。上限を超えて回復はしない。次に出撃する味方ユニットの[遠／近攻撃力]を中アップする。', links: ['閃光'] },
+    'TM-015': { name: 'カードが君を指揮官にする', text: '自身のSPゲージを2メモリ分回復する。上限を超えて回復はしない。次に出撃する味方ユニットの出撃コストを0にし、30秒間、[遠/近攻撃力][SP威力]を大アップする。', links: ['僕たちのGAB'] },
+    'TM-016': { name: '指揮官、出撃。', text: '自身のコストゲージを+7回復し、自身のSPゲージを2メモリ分回復する。上限を超えて回復はしない。次に出撃する味方ユニットの受けるダメージを軽減する。', links: ['私たちのGAC'] },
     'TS-001': { name: '姫としての威厳', text: '15秒間、出撃中の全味方ユニットの[遠／近攻撃力][SP威力]を大アップする。' },
     'TS-002': { name: '軍人としての威厳', text: '15秒間、出撃中の全味方ユニットの[遠／近攻撃力][SP威力]を大アップする。' },
     'TS-003': { name: '中立の支援者', text: '自身のコストゲージを+5回復する。上限を超えて回復はしない。' },
@@ -127,6 +135,7 @@
     'TS-012': { name: 'サイコ・フィールドの重圧', text: '15秒間、出撃中の全敵ユニットの[遠／近攻撃力][SP威力]を大ダウンする。' },
     'TS-013': { name: 'ジオンの精神を継ぐ者', text: '12秒間、味方の拠点及び戦艦の被ダメージをかなり軽減する。' },
     'TS-014': { name: '紡がれる想い', text: '自身のコストゲージを+5回復する。上限を超えて回復はしない。' },
+    'TS-015': { name: '次世代の指揮官', text: '自身のコストゲージを+5回復する。上限を超えて回復はしない。30秒間、出撃中の全味方ユニットの[機動力][遠/近攻撃力][SP威力]を中アップする。', links: ['僕たちのGAB'] },
   };
 
   // ---------- 乱数(再現性のため seed 付き) ----------
@@ -181,7 +190,8 @@
    * 戻り値: { actions, maxTimes, period }
    */
   function parseEffects(text) {
-    const t = String(text || '').replace(/\s+/g, '').replace(/／/g, '/').replace(/[【［]/g, '[').replace(/[】］]/g, ']')
+    const t = String(text || '').replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+      .replace(/\s+/g, '').replace(/／/g, '/').replace(/[【［]/g, '[').replace(/[】］]/g, ']')
       .replace(/「遠」「近攻撃力」/g, '[遠/近攻撃力]').replace(/(^|[^[「/])(遠\/近攻撃力|遠距離攻撃力|近距離攻撃力)(?=を|が|アップ|ダウン)/g, '$1[$2]').replace(/「((?:遠距離|近距離|遠\/近)?攻撃力|機動力|SP威力|戦術技威力)」/g, '[$1]'); // 「遠距離攻撃力」のようにかぎ括弧で書いたもの
     const res = { actions: [], maxTimes: null, period: null };
     let m;
@@ -220,17 +230,18 @@
       if ((m = s.match(/HPを(小|中|大)?回復/))) res.actions.push({ type: 'heal', scope: scope === 'hit' ? 'self' : scope, frac: P.HEAL_FRAC[m[1] || ''] });
       else if (/HPが最大値を超えて回復/.test(s)) res.actions.push({ type: 'heal', scope: 'self', frac: 0.3 });
       if ((m = s.match(/SQゲージ(小|中|大)?アップ/))) res.actions.push({ type: 'sq', amount: P.SQ_GAIN[m[1] || ''] });
-      if (/SPゲージ回復速度がアップ/.test(s)) res.actions.push({ type: 'spRegen', mult: P.REGEN_BOOST, dur: dm ? +dm[1] : P.REGEN_BOOST_TIME });
+      if (/SPゲージ回復速度がアップ/.test(s)) res.actions.push({ type: 'spRegen', mult: P.TAC_SP_REGEN_BOOST, dur: dm ? +dm[1] : P.REGEN_BOOST_TIME, noStack: /重複しない/.test(t) });
       if (/コストゲージ回復速度がアップ/.test(s)) res.actions.push({ type: 'costRegen', mult: P.REGEN_BOOST, dur: dm ? +dm[1] : P.REGEN_BOOST_TIME });
       if ((m = s.match(/コストゲージを\+?(\d+)回復/))) res.actions.push({ type: 'cost', n: +m[1] });
       if ((m = s.match(/SPゲージを([\d.]+)メモリ/))) res.actions.push({ type: 'sp', n: +m[1] });
       if ((m = s.match(/修理時間を(\d+)秒短縮/))) res.actions.push({ type: 'repair', scope: 'allies', sec: +m[1] });
       else if (/自身の修理時間を短縮/.test(s)) res.actions.push({ type: 'repair', scope: 'self', sec: P.SELF_REPAIR_CUT });
       if (/スタン(さ|を与)/.test(s)) res.actions.push({ type: 'stun', dur: P.STUN_TIME });
-      if (/強化状態を無効化/.test(s)) res.actions.push({ type: 'dispel', scope: /味方/.test(s) && !/敵/.test(s) ? 'allies' : 'enemies' });
+      if (/強化状態を無効化/.test(s)) res.actions.push({ type: 'dispel', scope: /味方/.test(s) && !/敵/.test(s) ? 'allies' : scope === 'enemies' ? 'enemies' : 'hit' });
       if (/弱体化状態を無効化/.test(s)) res.actions.push({ type: 'cleanse', scope: /敵/.test(s) && !/味方/.test(s) ? 'enemies' : 'allies' });
       if (/対象がユニットの場合は撃破/.test(s)) res.actions.push({ type: 'execute' });
       if ((m = s.match(/EBLv\.?が(\d)に上昇/))) res.actions.push({ type: 'ebSet', n: +m[1] });
+      if (/次に出撃する味方ユニットの出撃コストを0/.test(s)) res.actions.push({ type: 'nextCostZero' });
       if (/地形適性Sの未出撃味方ユニット.*出撃コストを(\d+)ダウン/.test(s)) res.actions.push({ type: 'costDownS', n: +s.match(/コストを(\d+)ダウン/)[1] });
       if (/残りHPの割合が最も低い味方ユニットを回収/.test(s)) res.actions.push({ type: 'recall' });
       if ((m = s.match(/\[防衛拠点変更\]の使用コストを(\d+)ダウン/))) res.actions.push({ type: 'defSwitchDown', n: +m[1] });
@@ -330,6 +341,32 @@
     return { name: w.name || '', range, kind, reach: P.RANGE_BASE + range * P.RANGE_UNIT };
   }
 
+  // 効果文から呼び出すユニットを読む(戦術マップと同じ読み方)。
+  //   デコイをN体配置 / 分身N体 / 「◯タイプ(と◯タイプ)の味方ユニット(増援)をN機 呼び出す」。
+  //   「呼び出す/呼び出し」の前だけを見る(「呼び出した味方ユニットの〜」は数えない)。
+  //   分身のタイプは呼び出し元と同じ(ptype: null)。上限は「上限N体」、書いてなければ null
+  function summonSpec(desc, abilityName) {
+    desc = desc || '';
+    const list = [];
+    let m;
+    if ((m = desc.match(/デコイを(\d+)[体基機]配置/))) list.push({ kind: 'decoy', ptype: '防衛', n: +m[1] });
+    if ((m = desc.match(/分身(\d+)[体機]/))) list.push({ kind: 'clone', ptype: null, n: +m[1] });
+    for (const sent of desc.split('。')) {
+      const v = sent.search(/呼び出(?:す|し(?!た))/);
+      if (v < 0) continue;
+      const re = /(殲滅|制圧|防衛)タイプ(?:と(殲滅|制圧|防衛)タイプ)?の(?:味方ユニット|増援)を?(?:(\d+)機)?/g;
+      const head = sent.slice(0, v);
+      while ((m = re.exec(head))) {
+        list.push({ kind: 'summon', ptype: m[1], n: m[3] ? +m[3] : 1 });
+        if (m[2]) list.push({ kind: 'summon', ptype: m[2], n: 1 });
+      }
+    }
+    // 説明文が読めなくても、MSアビリティの名前が「増援[殲滅]」なら1体
+    if (!list.length && abilityName && (m = String(abilityName).match(/増援\[(殲滅|制圧|防衛)/))) list.push({ kind: 'summon', ptype: m[1], n: 1 });
+    if (!list.length) return null;
+    return { list, cap: (m = desc.match(/上限(\d+)(?:ユニット|体|基|機)/)) ? +m[1] : null };
+  }
+
   // MSアビリティの説明文から、シミュで扱える効果に分類する(当てはまらなければ none)
   function classifyAbility(ab) {
     if (!ab || !ab.name) return null;
@@ -337,9 +374,8 @@
     const target = ab.target || '';
     const area = /範囲|全体|全味方|味方ユニット/.test(target + desc) && !/自身のみ/.test(desc);
     let kind = 'none';
-    let m;
-    if (/デコイを\d+体配置/.test(desc)) kind = 'decoy';
-    else if (/(殲滅|制圧|防衛)タイプの味方ユニットを呼び出す/.test(desc)) kind = 'summon';
+    const summons = summonSpec(desc, ab.name);
+    if (summons) kind = summons.list.every((x) => x.kind === 'decoy') ? 'decoy' : 'summon';
     else if (/ターゲットを自身に集める/.test(desc)) kind = 'taunt';
     else if (/ロックオンされなくなる/.test(desc) && !/デコイ/.test(desc)) kind = 'stealth';
     else if (/クールタイムを[^。]*短縮/.test(desc)) kind = 'cdcut';
@@ -365,9 +401,7 @@
       actions: parseEffects(desc).actions,
       // 効果をシミュで再現できないもの(使用はできる)
       simulated: kind !== 'none' || parseEffects(desc).actions.length > 0,
-      summonType: (desc.match(/(殲滅|制圧|防衛)タイプの味方ユニットを呼び出す/) || [])[1] || null,
-      summonCount: (m = desc.match(/デコイを(\d+)体配置/)) ? +m[1] : 1,
-      summonCap: (m = desc.match(/上限(\d+)(?:ユニット|体)/)) ? +m[1] : 3,
+      summons,
     };
   }
 
@@ -382,14 +416,18 @@
 
   function parseSP(sp) {
     if (!sp || !sp.name) return null;
+    // OCRデータでは通常SPの説明文の後ろに「。/」でSQUAD SPやUNITED SPの説明が続く場合があるため、通常SPは前段のみ読む
+    const rawDesc = sp.description || '';
+    const baseDesc = rawDesc.includes('。/') ? rawDesc.split('。/')[0] + '。' : rawDesc;
     const out = {
       name: sp.name,
       cost: Math.max(1, toInt(sp.sp_cost) || 2),
       power: toInt(sp.power),
       shape: spShape(sp.target),
       reach: P.RANGE_BASE + Math.max(1, toInt(sp.range)) * P.RANGE_UNIT,
-      description: sp.description || '',
-      actions: parseEffects(sp.description).actions,
+      description: baseDesc,
+      actions: parseEffects(baseDesc).actions,
+      summons: summonSpec(baseDesc),
       spType: sp.sp_type || '',
       eb: null, squad: null, united: null,
     };
@@ -402,6 +440,7 @@
         reach: P.RANGE_BASE + Math.max(1, toInt(ut.range || sp.range)) * P.RANGE_UNIT,
         description: ut.description || '',
         actions: parseEffects(ut.description).actions,
+        summons: summonSpec(ut.description),
       };
     }
     const eb = sp.echoes_beat;
@@ -413,6 +452,7 @@
         reach: P.RANGE_BASE + Math.max(1, toInt(eb.range || sp.range)) * P.RANGE_UNIT,
         description: eb.description || '',
         actions: parseEffects(eb.description).actions.filter((a) => a.type !== 'ebSet'),
+        summons: summonSpec(eb.description),
         // 「EBLv.をN下げる」の後に「EBLv.がMに上昇する」なら、撃ったあとにMになる
         setAfter: ((eb.description || '').match(/EBLv\.?が(\d)に上昇/) || [])[1] ? +eb.description.match(/EBLv\.?が(\d)に上昇/)[1] : null,
       };
@@ -425,6 +465,7 @@
         reach: P.RANGE_BASE + Math.max(1, toInt(sq.range || sp.range)) * P.RANGE_UNIT,
         description: sq.description || '',
         actions: parseEffects(sq.description).actions,
+        summons: summonSpec(sq.description),
       };
     }
     return out;
@@ -533,14 +574,14 @@
           cost: P.START_COST, sp: 0, earlyBonusUsed: false,
           activeLinks: deck.activeLinks || [],
           eb: { enabled: !!deck.eb, level: 0 },
-          sq: { enabled: !!deck.sq, gauge: 0, rushLeft: 0 },
+          sq: { enabled: !!deck.sq, gauge: 0, rushLeft: 0, rushUsed: false, squadSpUsed: false },
           tactics: { main: tac('main'), sub: tac('sub') },
-          spRegen: [], costRegen: [], structGuard: [], nextDeploy: [], costDown: {}, summons: [],
+          spRegen: [], costRegen: [], structGuard: [], nextDeploy: [], nextCostZero: false, costDown: {}, summons: [],
           units: (deck.units || []).map((def) => ({
             def, side, state: 'hand', hp: def.stats.hp, x: 0, y: 0, lane: 0, defendLane: 0,
             repairLeft: 0, atkTimer: 0, abilityCd: 0, periodicT: 0, buffs: [], targetRef: null, id: 0,
             everDeployed: false, ebUsed: false, squadUsed: false, skillCount: 0, skillCd: 0, plPeriodT: 0,
-            condOn: false, maxOn: false, lastTarget: null, abilityUntil: 0, plFiredAt: -99,
+            condOn: false, maxOn: false, spRegenOn: false, lastTarget: null, abilityUntil: 0, plFiredAt: -99,
           })),
         };
       }),
@@ -639,16 +680,19 @@
       switch (a.type) {
         case 'buff':
           if (a.scope === 'structs') { S.structGuard.push({ mult: a.mult, left: dur || 12 }); break; }
-          if (a.scope === 'next') { S.nextDeploy.push({ stat: a.stat, mult: a.mult }); break; }
+          if (a.scope === 'next') { S.nextDeploy.push({ stat: a.stat, mult: a.mult, dur: dur != null ? dur : Infinity }); break; }
           for (const x of resolveScope(state, side, a.scope, ctx)) addBuff(x, a.stat, a.mult, dur, ctx.src);
           break;
         case 'heal':
           for (const x of resolveScope(state, side, a.scope, ctx)) x.hp = Math.min(x.def.stats.hp, x.hp + x.def.stats.hp * a.frac);
           break;
         case 'sq': addSq(state, side, a.amount); break;
-        case 'spRegen': S.spRegen.push({ mult: a.mult, left: a.dur }); break;
+        case 'spRegen':
+          if (a.noStack && ctx.unit) ctx.unit.spRegenOn = true;
+          else S.spRegen.push({ mult: a.mult, left: a.dur });
+          break;
         case 'costRegen': S.costRegen.push({ mult: a.mult, left: a.dur }); break;
-        case 'cost': S.cost = Math.min(P.COST_MAX, S.cost + a.n); break;
+        case 'cost': S.cost = Math.min(costMax(S), S.cost + a.n); break;
         case 'sp': S.sp = Math.min(P.SP_MAX, S.sp + a.n); break;
         case 'repair':
           for (const x of (a.scope === 'self' && ctx.unit ? [ctx.unit] : S.units)) {
@@ -665,6 +709,7 @@
           for (const x of resolveScope(state, side, a.scope, ctx)) x.buffs = x.buffs.filter((b) => isPositive(b));
           break;
         case 'ebSet': setEb(state, side, a.n); break;
+        case 'nextCostZero': S.nextCostZero = true; break;
         case 'costDownS':
           for (const u of S.units) if (!u.everDeployed && u.def.terrainRank === 'S') S.costDown[u.def.slot] = a.n;
           break;
@@ -674,6 +719,8 @@
           f.sort((p, q) => p.hp / p.def.stats.hp - q.hp / q.def.stats.hp);
           const r = f[0];
           r.state = 'hand'; r.hp = r.def.stats.hp; r.buffs = [];
+          r.condOn = false; r.maxOn = false; r.spRegenOn = false;
+          for (const x of S.units) x.buffs = x.buffs.filter((b) => b.src !== 'cond' + r.id && b.src !== 'sqmax' + r.id);
           log(state, side, `${r.def.msName}を回収`);
           break;
         }
@@ -716,25 +763,30 @@
     }
   }
 
+  function costMax(sideObj) {
+    return sideObj.sq.rushLeft > 0 ? P.COST_MAX_RUSH : P.COST_MAX;
+  }
+
   function addSq(state, side, amount) {
     const sq = state.sides[side].sq;
-    if (!sq.enabled || sq.rushLeft > 0) return;
+    if (!sq.enabled || sq.rushUsed || sq.rushLeft > 0) return;
     sq.gauge = Math.min(P.SQ_MAX, sq.gauge + amount);
   }
 
   function canRush(state, side) {
     const sq = state.sides[side].sq;
-    return sq.enabled && !state.over && sq.rushLeft <= 0 && sq.gauge >= P.SQ_MAX;
+    return sq.enabled && !state.over && !sq.rushUsed && sq.rushLeft <= 0 && sq.gauge >= P.SQ_MAX;
   }
 
   function startRush(state, side) {
     if (!canRush(state, side)) return false;
     const S = state.sides[side];
+    S.sq.rushUsed = true;
     S.sq.rushLeft = P.SQ_RUSH_TIME;
     S.sq.gauge = 0;
-    for (const u of S.units) u.squadUsed = false;
+    S.cost = Math.min(costMax(S), S.cost + P.SQ_RUSH_COST_BONUS);
     for (const u of fieldUnits(state, side)) applyRush(state, u, P.SQ_RUSH_TIME);
-    log(state, side, 'SQUAD RUSH 発動');
+    log(state, side, `SQUAD RUSH 発動(コスト+${P.SQ_RUSH_COST_BONUS}・上限${P.COST_MAX_RUSH})`);
     state.banner = { text: 'SQUAD RUSH', side, t: 0, life: 1.6 };
     return true;
   }
@@ -823,6 +875,7 @@
         plSkillShown(state, u, sk, true);
       } else if (!on && u.condOn) {
         u.condOn = false;
+        u.spRegenOn = false;
         for (const x of state.sides[u.side].units) x.buffs = x.buffs.filter((b) => b.src !== src);
       }
     }
@@ -839,6 +892,7 @@
   function deployCost(state, side, slot) {
     const S = state.sides[side];
     const u = S.units[slot];
+    if (S.nextCostZero) return 0;
     return Math.max(0, u.def.cost - (S.costDown[slot] || 0));
   }
 
@@ -861,7 +915,8 @@
     const S = state.sides[side];
     const u = S.units[slot];
     S.cost -= deployCost(state, side, slot);
-    delete S.costDown[slot];
+    if (S.nextCostZero) S.nextCostZero = false;
+    else delete S.costDown[slot];
     const ship = state.structs.find((t) => t.side === side && t.kind === 'ship');
     const dir = side === 0 ? -1 : 1;
     const z = deployZone(side, lane);
@@ -872,17 +927,17 @@
       state: 'field', id: state.nextId++, hp: u.def.stats.hp, lane, defendLane: lane,
       x: at.x, y: at.y, atkTimer: P.ATTACK_INTERVAL * 0.5,
       abilityCd: 0, periodicT: 0, buffs: [], targetRef: null, lastTarget: null,
-      everDeployed: true, ebUsed: false, unitedUsed: false, skillCount: 0, skillCd: 0, plPeriodT: 0, condOn: false, maxOn: false, abilityUntil: 0,
+      everDeployed: true, ebUsed: false, unitedUsed: false, skillCount: 0, skillCd: 0, plPeriodT: 0, condOn: false, maxOn: false, spRegenOn: false, abilityUntil: 0,
       abMods: [], abUses: 0, spUses: 0, spCostDown: null, defSwitchDown: 0,
     });
     log(state, side, `${u.def.msName}(${u.def.ptype})が${lane === 0 ? '左' : '右'}レーンに出撃`);
     if (!S.earlyBonusUsed && state.count >= P.EARLY_SORTIE_COUNT) {
       S.earlyBonusUsed = true;
-      S.cost = Math.min(P.COST_MAX, S.cost + P.EARLY_SORTIE_BONUS);
+      S.cost = Math.min(costMax(S), S.cost + P.EARLY_SORTIE_BONUS);
       log(state, side, `早期出撃ボーナス +${P.EARLY_SORTIE_BONUS}コスト`);
     }
     if (S.nextDeploy.length) {
-      for (const b of S.nextDeploy) addBuff(u, b.stat, b.mult, Infinity, 'next');
+      for (const b of S.nextDeploy) addBuff(u, b.stat, b.mult, b.dur != null ? b.dur : Infinity, 'next');
       S.nextDeploy = [];
     }
     if (S.sq.rushLeft > 0) applyRush(state, u, S.sq.rushLeft);
@@ -962,33 +1017,49 @@
     return true;
   }
 
-  // 呼び出し(増援)とデコイ。手札のユニットとは別に side.summons に入る
-  function spawnSummon(state, owner, decoy) {
+  // 呼び出し(分身/増援/デコイ)。手札のユニットとは別に side.summons に入る。
+  // MSアビリティは使うたびに足す(上限まで、書いてなければ3体)。戦術技系は撃つたびに前の分を消して出し直す
+  const SUMMON_JA = { clone: '分身', summon: '増援', decoy: 'デコイ' };
+  function spawnSummons(state, owner, spec, src) {
     const S = state.sides[owner.side];
-    const ab = owner.def.ability;
-    const mine = S.summons.filter((x) => x.ownerId === owner.id && x.state === 'field' && !!x.decoy === decoy);
-    const room = Math.max(0, ab.summonCap - mine.length);
-    const n = Math.min(room, decoy ? ab.summonCount : 1);
+    const perUse = src === 'AB';
+    if (!perUse) for (const x of S.summons) if (x.ownerId === owner.id && x.summonSrc === src) x.state = 'gone';
+    const mine = () => S.summons.filter((x) => x.ownerId === owner.id && x.summonSrc === src && x.state === 'field').length;
+    const want = spec.list.flatMap((x) => Array.from({ length: x.n }, () => x));
+    const cap = spec.cap != null ? spec.cap : perUse ? 3 : Infinity;
+    const add = want.slice(0, Math.max(0, cap - mine()));
     const st = owner.def.stats;
-    for (let i = 0; i < n; i++) {
-      const k = decoy ? 0 : P.SUMMON_STAT;
+    const all = S.summons.filter((x) => x.ownerId === owner.id && x.state === 'field').length;
+    const fwd = owner.side === 0 ? -Math.PI / 2 : Math.PI / 2;
+    add.forEach((x, i) => {
+      const decoy = x.kind === 'decoy';
+      const k = P.SUMMON_STAT;
       const stats = decoy
         ? { mobility: 0, ranged: 0, melee: 0, hp: Math.max(1, Math.round(st.hp * P.DECOY_HP)) }
         : { mobility: st.mobility, ranged: Math.round(st.ranged * k), melee: Math.round(st.melee * k), hp: Math.max(1, Math.round(st.hp * k)) };
-      const ang = state.rng() * Math.PI * 2;
+      // 呼び出し元の周りに、相手の方向から順に並べる
+      const j = all + i, ring = Math.floor(j / 8), q = j % 8;
+      const r = 0.08 * (1 + ring * 0.7);
+      const ang = fwd + (q % 2 ? 1 : -1) * Math.ceil(q / 2) * (Math.PI / 4) + ring * (Math.PI / 8);
+      const ptype = x.ptype || owner.def.ptype;
       S.summons.push({
         def: {
-          slot: -1, msNumber: owner.def.msNumber, msName: owner.def.msName + (decoy ? '(デコイ)' : '(増援)'), plName: '', plNumber: '',
-          ptype: decoy ? '防衛' : (ab.summonType || '殲滅'), cost: 0, stats, terrainRank: owner.def.terrainRank,
+          slot: -1, msNumber: owner.def.msNumber, msName: `${owner.def.msName}(${SUMMON_JA[x.kind]})`, plName: '', plNumber: '',
+          ptype, cost: 0, stats, terrainRank: owner.def.terrainRank, summonKind: x.kind,
           weapons: decoy ? [] : owner.def.weapons, ability: null, sp: null, skill: null,
         },
-        side: owner.side, state: 'field', summon: true, decoy, ownerId: owner.id, life: decoy ? P.DECOY_LIFE : P.SUMMON_LIFE,
-        hp: stats.hp, x: owner.x + Math.cos(ang) * 0.04, y: owner.y + Math.sin(ang) * 0.04, lane: owner.lane, defendLane: owner.lane,
+        side: owner.side, state: 'field', summon: true, decoy, ownerId: owner.id, summonSrc: src, life: decoy ? P.DECOY_LIFE : P.SUMMON_LIFE,
+        hp: stats.hp, x: Math.min(0.97, Math.max(0.03, owner.x + Math.cos(ang) * r)), y: Math.min(P.FIELD_LEN - 0.02, Math.max(0.02, owner.y + Math.sin(ang) * r)),
+        lane: owner.lane, defendLane: owner.lane,
         atkTimer: P.ATTACK_INTERVAL, abilityCd: 0, periodicT: 0, buffs: [], targetRef: null, lastTarget: null, id: state.nextId++,
         skillCount: 0, skillCd: 0, plPeriodT: 0, condOn: false, maxOn: false, abMods: [],
       });
+    });
+    if (add.length) {
+      const what = [...new Set(add.map((x) => SUMMON_JA[x.kind] + (x.kind === 'summon' ? `[${x.ptype}]` : '')))].join('・');
+      log(state, owner.side, `${owner.def.msName}が${what}を${add.length}体出した`);
     }
-    if (n) log(state, owner.side, `${owner.def.msName}が${decoy ? `デコイを${n}体配置` : `${ab.summonType || '殲滅'}タイプの味方を呼び出し`}`);
+    return add.length;
   }
 
   function applyAbility(state, u) {
@@ -1008,6 +1079,7 @@
       const atk = Math.max(u.def.stats.melee * statMult(u, 'melee'), u.def.stats.ranged * statMult(u, 'ranged'));
       for (const e of hits) dealDamage(state, u, e, atk * P.DAMAGE_PER_ATK * 1.5, {});
     }
+    if (ab.summons) spawnSummons(state, u, ab.summons, 'AB');
     // 効果文から読めた効果を優先し、読めなければ種類ごとの既定の効果を使う
     if (ab.actions.length) {
       applyActions(state, u.side, scaleActions(ab.actions, pw), { unit: u, hits, src, durDefault: dur });
@@ -1024,12 +1096,6 @@
           break;
         case 'speedup':
           for (const a of allies) addBuff(a, 'mobility', 1 + 0.3 * pw, dur, src);
-          break;
-        case 'summon':
-          spawnSummon(state, u, false);
-          break;
-        case 'decoy':
-          spawnSummon(state, u, true);
           break;
         case 'stun':
           for (const e of hits) addBuff(e, 'stun', 1, P.STUN_TIME + 0.5, 'stun');
@@ -1066,11 +1132,11 @@
     const sp = u && u.def.sp;
     if (!sp) return null;
     const cost = spCost(u);
-    if (S.sq.rushLeft > 0 && sp.squad && !u.squadUsed) return { mode: 'SQ', name: sp.squad.name, cost, power: sp.squad.power, shape: sp.squad.shape, reach: sp.squad.reach, actions: sp.squad.actions, description: sp.squad.description };
+    if (S.sq.rushLeft > 0 && sp.squad && !S.sq.squadSpUsed) return { mode: 'SQ', name: sp.squad.name, cost, power: sp.squad.power, shape: sp.squad.shape, reach: sp.squad.reach, actions: sp.squad.actions, description: sp.squad.description, summons: sp.squad.summons };
     const partner = sp.united && !u.unitedUsed && u.state === 'field' && unitedPartner(state, u);
-    if (partner) return { mode: 'UT', name: sp.united.name, cost, power: sp.united.power, shape: sp.united.shape, reach: sp.united.reach, actions: sp.united.actions, description: sp.united.description, partner };
-    if (S.eb.enabled && sp.eb && !u.ebUsed && S.eb.level >= sp.eb.level) return { mode: 'EB', name: sp.eb.name, cost, power: sp.eb.power, shape: sp.eb.shape, reach: sp.eb.reach, actions: sp.eb.actions, description: sp.eb.description, ebLevel: sp.eb.level, setAfter: sp.eb.setAfter };
-    return { mode: 'SP', name: sp.name, cost, power: sp.power, shape: sp.shape, reach: sp.reach, actions: sp.actions, description: sp.description };
+    if (partner) return { mode: 'UT', name: sp.united.name, cost, power: sp.united.power, shape: sp.united.shape, reach: sp.united.reach, actions: sp.united.actions, description: sp.united.description, summons: sp.united.summons, partner };
+    if (S.eb.enabled && sp.eb && !u.ebUsed && S.eb.level >= sp.eb.level) return { mode: 'EB', name: sp.eb.name, cost, power: sp.eb.power, shape: sp.eb.shape, reach: sp.eb.reach, actions: sp.eb.actions, description: sp.eb.description, summons: sp.eb.summons, ebLevel: sp.eb.level, setAfter: sp.eb.setAfter };
+    return { mode: 'SP', name: sp.name, cost, power: sp.power, shape: sp.shape, reach: sp.reach, actions: sp.actions, description: sp.description, summons: sp.summons };
   }
 
   // PLスキル「SPコストがNの場合、初回使用SPコストをMダウン」
@@ -1134,13 +1200,15 @@
       if (m.partner) state.effects.push({ type: 'beam', x: m.partner.x, y: m.partner.y, tx: t.x, ty: t.y, color: m.mode, t: 0, life: 0.5 });
     }
     applyActions(state, side, m.actions, { unit: u, hits: targets, src: 'sp' + u.id, durDefault: P.DEFAULT_EFFECT_TIME });
+    if (m.summons) spawnSummons(state, u, m.summons, m.mode);
     if (m.mode === 'EB') {
       u.ebUsed = true;
       setEb(state, side, S.eb.level - m.ebLevel);
       if (m.setAfter != null) setEb(state, side, m.setAfter);
+      else setEb(state, side, S.eb.level + 1); // 実測: EB戦術技もLv.を下げた後に戦術技発動分として+1される(例: 3→0→1)
       state.banner = { text: 'ECHOES BEAT', side, t: 0, life: 1.2 };
     } else {
-      if (m.mode === 'SQ') u.squadUsed = true;
+      if (m.mode === 'SQ') { S.sq.squadSpUsed = true; u.squadUsed = true; }
       if (m.mode === 'UT') { u.unitedUsed = true; state.banner = { text: 'UNITED SP', side, t: 0, life: 1.2 }; }
       // 「味方ユニットが戦術技を発動するとEBLv.が上がる」
       setEb(state, side, S.eb.level + 1);
@@ -1210,7 +1278,7 @@
       tgt.buffs = [];
       // 撤退したユニットの常時発動スキルが味方に配っていた効果を外す
       for (const x of state.sides[tgt.side].units) x.buffs = x.buffs.filter((b) => b.src !== 'cond' + tgt.id && b.src !== 'sqmax' + tgt.id);
-      tgt.condOn = false; tgt.maxOn = false;
+      tgt.condOn = false; tgt.maxOn = false; tgt.spRegenOn = false;
       log(state, att.side, `${tgt.def.msName}を撃破`);
       state.effects.push({ type: 'ring', x: tgt.x, y: tgt.y, r: 0.06, color: 'boom', t: 0, life: 0.6 });
       emit(state, att.side, 'kill', { unit: att.state === 'field' ? att : null });
@@ -1375,10 +1443,16 @@
       s.costRegen = tickTimed(s.costRegen, dt);
       s.summons = s.summons.filter((x) => x.state === 'field');
       s.structGuard = tickTimed(s.structGuard, dt);
-      s.cost = Math.min(P.COST_MAX, s.cost + P.COST_REGEN * timedMult(s.costRegen) * dt);
-      s.sp = Math.min(P.SP_MAX, s.sp + P.SP_REGEN * timedMult(s.spRegen) * dt);
-      if (s.sq.rushLeft > 0) s.sq.rushLeft = Math.max(0, s.sq.rushLeft - dt);
-      else addSq(state, s.side, P.SQ_PASSIVE * dt);
+      const plSpMult = fieldUnits(state, s.side).some((u) => u.spRegenOn) ? P.PL_SP_REGEN_BOOST : 1;
+      const rushSpMult = s.sq.rushLeft > 0 ? P.SQ_RUSH_SP_MULT : 1;
+      s.sp = Math.min(P.SP_MAX, s.sp + P.SP_REGEN * timedMult(s.spRegen) * plSpMult * rushSpMult * dt);
+      if (s.sq.rushLeft > 0) {
+        s.sq.rushLeft = Math.max(0, s.sq.rushLeft - dt);
+        if (s.sq.rushLeft === 0) s.cost = Math.min(costMax(s), s.cost);
+      } else if (!s.sq.rushUsed) {
+        addSq(state, s.side, P.SQ_PASSIVE * dt);
+      }
+      s.cost = Math.min(costMax(s), s.cost + P.COST_REGEN * timedMult(s.costRegen) * dt);
       for (const u of s.units) {
         if (u.state === 'repair') {
           u.repairLeft -= dt;
@@ -1387,7 +1461,10 @@
       }
     }
     for (const side of [0, 1]) {
-      if (state.ai[side]) cpuThink(state, side, dt);
+      const ai = state.ai[side];
+      if (typeof ai === 'function') ai(state, side, dt);
+      else if (ai && typeof ai.think === 'function') ai.think(state, side, dt);
+      else if (ai) cpuThink(state, side, dt);
     }
     for (const side of [0, 1]) for (const u of fieldUnits(state, side)) {
       if (state.over) break;
@@ -1423,6 +1500,7 @@
     const mine = fieldUnits(state, side), enemies = fieldUnits(state, 1 - side);
     const fighting = mine.filter((u) => u.targetRef && !u.targetRef.isStruct && dist(u, u.targetRef) < 0.3).length;
     if (has('costDownS')) return S.units.some((u) => !u.everDeployed && u.def.terrainRank === 'S');
+    if (has('nextCostZero')) return S.units.some((u) => u.state === 'hand');
     if (has('repair')) return S.units.filter((u) => u.state === 'repair' && u.repairLeft > 10).length >= 2;
     if (has('dispel')) return enemies.reduce((n, e) => n + e.buffs.filter(isPositive).length, 0) >= 3;
     if (has('cleanse')) return mine.reduce((n, u) => n + u.buffs.filter((b) => !isPositive(b)).length, 0) >= 2;
@@ -1523,7 +1601,7 @@
   return {
     P, TACTICS, buildDeck, buildUnits, createBattle, step, parseEffects, parseTrigger,
     canDeploy, deploy, deployCost, deployZone, abilityCost, defenseSwitchCost, canUseSP, useSP, spMode, canUseAbility, useAbility, canSwitchDefense, switchDefense,
-    canRush, startRush, canUseTactic, useTactic,
-    structPercent, laneTarget, isDefended, isPositive, AI_LEVELS, structPos, chooseTarget, spTargets,
+    canRush, startRush, canUseTactic, useTactic, costMax, fieldUnits,
+    structPercent, laneTarget, isDefended, isPositive, AI_LEVELS, structPos, chooseTarget, spTargets, summonSpec,
   };
 });

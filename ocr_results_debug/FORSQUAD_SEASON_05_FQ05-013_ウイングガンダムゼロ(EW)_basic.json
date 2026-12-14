@@ -71,19 +71,17 @@
       "sp_cost": 2,
       "power": 3600,
       "description": "対象の敵を中心として範囲射撃でダメージを与え、自身に小ダメージ。/敵単体に射撃攻撃でダメージを与え、ゼロシステムが発動する。ゼロシステム発動中は回避時に回避攻撃が発生し、能力が上昇し、MSアビリティ[奇襲]が強化される。自身が撃墜されるまで効果は持続する。リンクアビリティ[Endless Waltz]の数に応じて、出撃中の全味方ユニットの能力を一定時間アップする。",
-      "sp_type": "",
+      "sp_type": "SQUAD SP",
       "echoes_beat": null,
-      "united_sp": {
-        "name": "",
-        "partners": [
-          "オペレーション・メテオ"
-        ],
-        "target": "",
+      "united_sp": null,
+      "squad_sp": {
+        "name": "オペレーション・メテオ",
+        "target": "単体(敵)",
         "range": 4,
         "power": 6500,
-        "description": "SQUAD RUSH発動中に1度だけ、SQUAD SPを使用できる。単体(敵)射程4"
-      },
-      "squad_sp": null
+        "description": "敵単体に射撃攻撃でダメージを与え、ゼロシステムが発動する。ゼロシステム発動中は回避時に回避攻撃が発生し、能力が上昇、MSアビリティ[奇襲]が強化される。自身が撤退するまで効果は持続する。リンクアビリティ[Endless Waltz]の数に応じて、出撃中の全味方ユニットの能力を一定時間アップする。",
+        "note": ""
+      }
     }
   },
   "ocr_raw_file": "FORSQUAD_SEASON_05_FQ05-013_ウイングガンダムゼロ(EW)_ocr_raw.json",

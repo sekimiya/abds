@@ -62,16 +62,16 @@
       "target": "範囲(味方)",
       "range": null,
       "cost": 5,
-      "description": "自身を中心とした大範囲内の味方ユニットの弱体化を無効化し、30秒間、[遠距離攻撃力]をアップする。"
+      "description": "自身を中心とした大範囲内の味方ユニットの弱体化状態を無効化し、30秒間、[遠/近攻撃力]を中アップする。"
     },
     "special_attack": {
       "name": "ビーム・サーベル強撃",
-      "target": "",
-      "range": null,
+      "target": "単体(敵)",
+      "range": 2,
       "sp_cost": 2,
-      "power": null,
+      "power": 3300,
       "description": "敵単体に格闘攻撃でダメージを与える。",
-      "sp_type": "UNITED SP",
+      "sp_type": "",
       "echoes_beat": null,
       "united_sp": null,
       "squad_sp": null

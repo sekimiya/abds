@@ -71,19 +71,17 @@
       "sp_cost": 2,
       "power": 3300,
       "description": "敵単体に格闘攻撃でダメージを与える。",
-      "sp_type": "",
+      "sp_type": "SQUAD SP",
       "echoes_beat": null,
-      "united_sp": {
-        "name": "",
-        "partners": [
-          "フォトン・トルピード"
-        ],
-        "target": "",
+      "united_sp": null,
+      "squad_sp": {
+        "name": "フォトン・トルピード",
+        "target": "範囲(敵)",
         "range": 4,
         "power": 7600,
-        "description": "SQUAD RUSH発動中に1度だけ、SQUAD SPを使用できる。ロックオン中の敵を中心に扇状の範囲攻撃を行い、範囲内の敵にダメージを与える。"
-      },
-      "squad_sp": null
+        "description": "ロックオン中の敵を中心に扇状の範囲攻撃を行い、範囲内の敵にダメージを与える。",
+        "note": ""
+      }
     }
   },
   "ocr_raw_file": "FORSQUAD_SEASON_04_FQ04-016_G-セルフ(パーフェクトパック)_ocr_raw.json",

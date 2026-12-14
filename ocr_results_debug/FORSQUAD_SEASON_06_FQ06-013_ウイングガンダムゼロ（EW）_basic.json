@@ -71,19 +71,17 @@
       "sp_cost": 2,
       "power": 3100,
       "description": "敵単体に射撃攻撃でダメージを与える。",
-      "sp_type": "",
+      "sp_type": "SQUAD SP",
       "echoes_beat": null,
-      "united_sp": {
-        "name": "",
-        "partners": [
-          "オペレーション・メテオ"
-        ],
-        "target": "",
+      "united_sp": null,
+      "squad_sp": {
+        "name": "オペレーション・メテオ",
+        "target": "単体(敵)",
         "range": 4,
         "power": 6500,
-        "description": "敵単体に射撃攻撃でダメージを与える。"
-      },
-      "squad_sp": null
+        "description": "敵単体に射撃攻撃でダメージを与える。",
+        "note": ""
+      }
     }
   },
   "ocr_raw_file": "FORSQUAD_SEASON_06_FQ06-013_ウイングガンダムゼロ（EW）_ocr_raw.json",
